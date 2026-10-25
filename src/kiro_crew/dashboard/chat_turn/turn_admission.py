@@ -37,6 +37,7 @@ from kiro_crew.dashboard.slot_queue_repository import UNREADABLE_SOURCE_CHANNEL
 from kiro_crew.dashboard.state import durable_row_count
 from kiro_crew.llm_helpers import _billing_stats
 from kiro_crew.members import DM_SLOT_MODE, is_dispatchable_member_name, member_lifecycle
+from kiro_crew.messaging.commands import compact_unsupported_backend, compact_unsupported_reply
 from kiro_crew.platform import redact_log_via_context
 from kiro_crew.prompt_segments import SOURCE_USER, SegmentedPrompt, segments_of
 from kiro_crew.quick_prompts import QUICK_PROMPTS, user_quick_prompt
@@ -65,6 +66,7 @@ if TYPE_CHECKING:
         resolve_agent_bindings,
         resolve_session_agent_bindings,
         sel,
+        slot_backend,
         slot_switch_session_lock,
         subprocess_executor,
         telemetry_channel_of,
@@ -108,6 +110,7 @@ if TYPE_CHECKING:
     )
     from kiro_crew.dashboard.chat_turn.model_fallback import (
         _app_allocation_kwargs,
+        _reclaim_off_backend_pick,
         _settle_session_model,
         _slot_backend_allocation_kwargs,
     )
@@ -693,7 +696,7 @@ async def _turn_admit(turn: _ChatTurn) -> _Flow | None:
         # recreated under the same name) must not decide what it projects.
         unbind_session_app_agent(session_key)
     if app_agent_binding_applies(slot):
-        _owner_backend = await _app_agent_turn_backend(state, session_key, loaded_cfg)
+        _owner_backend = await _app_agent_turn_backend(state, session_key, loaded_cfg, slot)
         turn._owner_backend = _owner_backend
         from kiro_crew.apps.agent_launch import app_agent_backend_allowed
 
@@ -974,6 +977,12 @@ async def _turn_admit(turn: _ChatTurn) -> _Flow | None:
     # which records the choice.
     _requested_model = slot.model or agent_model or ""
     _overlay_mark = effort_overlay_clear_kwargs(slot)
+    _picked = _slot_backend_allocation_kwargs(slot)
+    _pick = _picked.get("backend_override")
+    if _pick is not None and slot_backend(slot, "", "", session_key, _picked) != _pick:
+        # The gate degrades this pick to its fallback, which does not serve a
+        # model chosen for the pick: the turn starts on the fallback's default.
+        _requested_model = ""
     _allocation_kwargs: dict[str, Any] = dict(
         agent=requested_start_agent(kiro_agent, None, slot.agent),
         # Same canonical crew identity as the eager-spawn path — the two
@@ -992,7 +1001,7 @@ async def _turn_admit(turn: _ChatTurn) -> _Flow | None:
         start_priority=_turn_priority,
         **_overlay_mark,
         **_app_allocation_kwargs(slot),
-        **_slot_backend_allocation_kwargs(slot),
+        **_picked,
         **_context_scope_allocation_kwargs(slot),
     )
     if _app_launch_agent:
@@ -1191,11 +1200,17 @@ async def _turn_admit(turn: _ChatTurn) -> _Flow | None:
             turn.is_new = is_new
             turn.resumed = resumed
             turn.client = client
-        client, is_new, resumed = await reproject_claimed_session(
-            state.sessions,
-            session_key,
-            kiro_agent or slot.agent or "",
-            (client, turn.is_new, turn.resumed),
+        client, is_new, resumed = await _reclaim_off_backend_pick(
+            state,
+            slot,
+            loaded_cfg,
+            await reproject_claimed_session(
+                state.sessions,
+                session_key,
+                kiro_agent or slot.agent or "",
+                (client, turn.is_new, turn.resumed),
+                lambda: _claim_session(True),
+            ),
             lambda: _claim_session(True),
         )
         turn.is_new = is_new
@@ -1338,6 +1353,13 @@ async def _turn_admit(turn: _ChatTurn) -> _Flow | None:
         first_word in _KIRO_ONLY_BLOCKED_SLASH_COMMANDS
         and not capabilities_of(client).supports_native_todos
     )
+    # The /compact gate skips a live provider a backend switch queued for reset,
+    # but the reset waits while sub-agents are attached, so the turn can still
+    # hold that provider. It answers here too, as it does for /todos.
+    _refused_compact = compact_unsupported_backend(client) if first_word == "/compact" else None
+    if not (isinstance(_refused_compact, str) and _refused_compact):
+        _refused_compact = None
+    _refused_native_todos = _refused_native_todos or _refused_compact is not None
     if _refused_native_todos:
         _deferred_options_expiry = False
         turn._deferred_options_expiry = _deferred_options_expiry
@@ -1543,6 +1565,19 @@ async def _turn_admit(turn: _ChatTurn) -> _Flow | None:
     # First-claim bookkeeping above also belongs to an unsupported command:
     # no later claimant sees is_new. Refuse before spending Slack OPTIONS;
     # the replay lease and member re-injection preserve undelivered context.
+    if _refused_compact is not None:
+        sel().log_tool_invocation(
+            session_key=session_key,
+            agent=slot.agent or "kirocrew",
+            source="dashboard",
+            tool_name=first_word,
+            tool_kind="slash_command",
+            outcome="auto_managed_backend",
+            metadata={"backend": _refused_compact, "slot": slot.key},
+        )
+        slot.append("assistant", compact_unsupported_reply(_refused_compact), "msg msg-a")
+        state.push_slots_update()
+        return _Flow.END
     if _refused_native_todos:
         _refuse_blocked_slash(turn)
         return _Flow.END

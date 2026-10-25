@@ -191,6 +191,7 @@ _MEMBERS: dict[str, tuple[str, object, str, str]] = {
     "agent_spawn_context": ("function", False, "4be47402b13f", "turn_context"),
     "agent_spawn_context_owed_pending": ("function", False, "1eda252b53bd", "turn_context"),
     "allocation_predecessor": ("function", False, "f1d40e624ae4", "claims"),
+    "allocation_backend_override": ("function", False, "4b576121a346", "claims"),
     "allocation_requested_model": ("function", False, "f1d40e624ae4", "claims"),
     "any_active_turn": ("function", False, "a6632a57e602", "claims"),
     "approval_revocation": ("function", False, "028659ce42ac", "claims"),

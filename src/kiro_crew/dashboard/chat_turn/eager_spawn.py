@@ -48,8 +48,9 @@ if TYPE_CHECKING:
         refresh_materialized_agents,
         resolve_agent_bindings,
         resolve_session_agent_bindings,
-        select_provider_backend,
         shutdown_event,
+        slot_backend,
+        slot_backend_override,
         subprocess_executor,
     )
     from kiro_crew.dashboard.chat_turn.app_agent_binding import (
@@ -58,10 +59,7 @@ if TYPE_CHECKING:
         app_session_selects_bot,
     )
     from kiro_crew.dashboard.chat_turn.crew_log_attribution import _slot_predecessor_store
-    from kiro_crew.dashboard.chat_turn.model_fallback import (
-        _app_allocation_kwargs,
-        _slot_backend_allocation_kwargs,
-    )
+    from kiro_crew.dashboard.chat_turn.model_fallback import _app_allocation_kwargs
     from kiro_crew.dashboard.chat_turn.prewarm_allowance import (
         _admission_allowance,
         _pressure_hold_blocks_prewarm,
@@ -619,7 +617,7 @@ def schedule_eager_spawn(
     return task
 
 
-def _slot_binding(slot: "_ChatSlot") -> tuple[str, str, str, str, str, str]:
+def _slot_binding(slot: "_ChatSlot") -> tuple[str, str, str, str, str, str, str]:
     """The slot bindings an eager handshake bakes into the session it registers.
 
     ONE definition, because two exist to be compared: ``_eager_spawn`` snapshots
@@ -645,6 +643,7 @@ def _slot_binding(slot: "_ChatSlot") -> tuple[str, str, str, str, str, str]:
         named_store_or_empty(slot.memory_store),
         # The namespace the name is read in: a kind change is a binding change.
         slot.agent_kind,
+        slot.backend,
     )
 
 
@@ -679,7 +678,7 @@ class _SlotSessionStart(NamedTuple):
     the session runs on.
     """
 
-    bound: tuple[str, str, str, str, str, str]
+    bound: tuple[str, str, str, str, str, str, str]
     kiro_agent: str | None
     crew_alias: str
     agent_model: str
@@ -710,7 +709,7 @@ class _SlotBindings(NamedTuple):
     and ``agent_model`` its agent, canonical crew identity and default model.
     """
 
-    bound: tuple[str, str, str, str, str, str]
+    bound: tuple[str, str, str, str, str, str, str]
     cfg: Any
     bindings: ResolvedBindings
     kiro_agent: str | None
@@ -904,19 +903,14 @@ async def _slot_session_start(
     # same fresh-session path it always does. The backend is the
     # factory's own selection for this key, and the prefetch allocates
     # with no channel identity.
-    from kiro_crew.crewmate_harness import crewmate_backend_pin
-    from kiro_crew.members import session_backend_pick
-
-    pick = session_backend_pick(session_key)
     if allow_resume and resume_takes_tool_search_replay(
         tool_search=cfg.agent.tool_search,
-        backend=select_provider_backend(
-            session_key,
+        backend=slot_backend(
+            slot,
             cfg.agent.member_acp_backend,
             cfg.agent.acp_backend,
-            backend_override=pick,
-            crew_backend=crewmate_backend_pin(cfg, session_key) if pick is None else None,
-            required_pick=None,
+            session_key,
+            config=cfg,
         ),
         channel_id=None,
         session_key=session_key,
@@ -984,6 +978,12 @@ async def _slot_claim(
     # will for the first real turn.
     _requested_model = slot.model or agent_model or ""
     _overlay_mark = effort_overlay_clear_kwargs(slot)
+    _picked = slot_backend_override(slot)
+    _pick = _picked.get("backend_override")
+    if _pick is not None and slot_backend(slot, "", "", session_key, _picked) != _pick:
+        # As in turn admission: a pick the gate degrades to its fallback
+        # does not send the model chosen for the pick.
+        _requested_model = ""
     kwargs: dict[str, Any] = dict(
         agent=requested_start_agent(kiro_agent, None, slot.agent),
         # Canonical crew identity — the resolver's alias, which
@@ -999,7 +999,7 @@ async def _slot_claim(
         reasoning_effort_override=slot.reasoning_effort or None,
         **_overlay_mark,
         **_app_allocation_kwargs(slot),
-        **_slot_backend_allocation_kwargs(slot),
+        **_picked,
         **_context_scope_allocation_kwargs(slot),
     )
     return _SlotClaim(kwargs, _requested_model, _overlay_mark)
@@ -1271,7 +1271,10 @@ async def _remove_if_slot_closed(
 
 
 async def _remove_if_bindings_changed(
-    slot: "_ChatSlot", sessions: Any, session_key: str, bound: tuple[str, str, str, str, str, str]
+    slot: "_ChatSlot",
+    sessions: Any,
+    session_key: str,
+    bound: tuple[str, str, str, str, str, str, str],
 ) -> bool:
     """Whether *slot*'s bindings changed while a claim made outside a turn registered its session.
 
@@ -1299,7 +1302,7 @@ async def _keep_claimed_session(
     session_key: str,
     claim: _SlotClaim,
     claimed: tuple[Any, bool, bool],
-    bound: tuple[str, str, str, str, str, str],
+    bound: tuple[str, str, str, str, str, str, str],
 ) -> bool:
     """Give back a claim of *slot*'s session made outside a turn; whether the session stays.
 

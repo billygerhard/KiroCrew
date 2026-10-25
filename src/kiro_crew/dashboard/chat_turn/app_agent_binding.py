@@ -29,6 +29,8 @@ if TYPE_CHECKING:
         logger,
         resolve_agent_bindings,
         resolve_session_agent_bindings,
+        slot_backend,
+        subagents_attached_async,
         subprocess_executor,
     )
     from kiro_crew.dashboard.chat_turn.turn_locals import _ChatTurn
@@ -233,16 +235,29 @@ def _runs_app_agent_launch(provider: Any, launch_name: str) -> bool:
 
 
 async def _app_agent_turn_backend(
-    state: "DashboardState", session_key: str, cfg: "KiroCrewConfig | None"
+    state: "DashboardState", session_key: str, cfg: "KiroCrewConfig | None", slot: Any = None
 ) -> str | None:
     """The backend the turn about to be claimed for *session_key* would run on.
 
-    ``apps.agent_launch.app_agent_turn_backend``, the one read, which an app's agent
-    turn asks too.
+    The one read an app's agent turn asks too (``apps.agent_launch.app_agent_turn_backend``),
+    except for a live provider with a reset already queued (a backend switch). That one
+    is retiring, so *slot*'s own backend pick answers instead, unless attached sub-agents
+    defer that reset and the claim reuses the live session.
     """
     from kiro_crew.apps.agent_launch import app_agent_turn_backend
 
-    return await app_agent_turn_backend(state.sessions, session_key, cfg)
+    retiring = (
+        slot is not None
+        and bool(getattr(slot, "_pending_reset_history_key", None))
+        and not await subagents_attached_async(state, slot, session_key, "app_agent_turn_backend")
+    )
+    if not retiring:
+        return await app_agent_turn_backend(state.sessions, session_key, cfg)
+    if cfg is None:
+        cfg = await asyncio.to_thread(KiroCrewConfig.load)
+    return slot_backend(
+        slot, cfg.agent.member_acp_backend, cfg.agent.acp_backend, session_key, config=cfg
+    )
 
 
 async def _on_app_agent_not_loaded(turn: _ChatTurn, exc) -> None:

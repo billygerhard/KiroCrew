@@ -970,6 +970,32 @@ _LISTINGS: tuple[dict[str, Any], ...] = (
         },
     },
     {
+        "name": "session_set_backend",
+        "description": "Pick the backend (agent harness) a chat runs on, e.g. 'kiro', "
+        "'claude' or 'codex'; pass '' to go back to the gateway default. "
+        "The backend is fixed when a session starts, so the swap happens "
+        "between turns: the chat's next turn starts fresh on the new backend, "
+        "and a turn already running finishes on the old one. The new backend "
+        "is sent the chat's transcript (replayed, as after a model switch), "
+        "so the conversation goes to that backend's provider. A backend that "
+        "is not allowed or not installed is refused with the backends that "
+        "can start.",
+        "schema": {
+            "type": "object",
+            "properties": {
+                "target": {
+                    "type": "string",
+                    "description": "Slot key, or its 'dashboard:<slot>' session key.",
+                },
+                "backend": {
+                    "type": "string",
+                    "description": "Backend id, or '' for the gateway default.",
+                },
+            },
+            "required": ["target", "backend"],
+        },
+    },
+    {
         "name": "session_reload",
         "description": "Relaunch the agent process of a session you created, the same thing as "
         "Reload session in that tab's menu. Use it after a change that a running "

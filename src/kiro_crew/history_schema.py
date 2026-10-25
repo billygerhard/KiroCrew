@@ -36,6 +36,7 @@ SLOT_OWNED_META_KEYS: frozenset[str] = frozenset(
         # Slot-owned so absence clears it: a carried-forward mark would clear the
         # model's workspace effort on every later start, not once.
         "effort_overlay_clear",
+        "backend",
         "autocompact_pct",
         "turn_timeout_secs",
         # Source-link dismissals: the slot save is authoritative (it rebuilds the

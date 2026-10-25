@@ -48,7 +48,7 @@ async def menu_backend(request: web.Request, default: str) -> str:
         return default
     from kiro_crew.dashboard.chat_runner import _slash_command_backend
 
-    return await _slash_command_backend(request.app["state"], effective_session_key(slot))
+    return await _slash_command_backend(request.app["state"], effective_session_key(slot), slot)
 
 
 def _requested_slot(request: web.Request):

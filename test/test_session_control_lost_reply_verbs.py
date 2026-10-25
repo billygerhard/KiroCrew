@@ -463,6 +463,7 @@ _NOT_REPLAYED = {
     "stop": "a repeat stops a turn already stopping, which the reply says",
     "end_wait": "a repeat finds no wait to end",
     "set_model": "sets the same value again",
+    "set_backend": "a repeat finds the pick already stored and changes nothing",
     "reload": "relaunches the agent process, keeping the conversation; opens or delivers nothing",
     "rename": "sets the same value again",
     "generate_title": "a repeat is refused by the one-per-window title budget",

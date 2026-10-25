@@ -50,7 +50,10 @@ if TYPE_CHECKING:
         redact_credentials,
         redact_exfiltration_urls,
         resolve_pin_spelling,
+        slot_backend,
+        slot_backend_override,
         slot_switch_session_lock,
+        subagents_attached_async,
     )
     from kiro_crew.dashboard.chat_turn.recovery import (
         _session_stop_generation_for,
@@ -158,6 +161,65 @@ def _live_session_off_slot_backend(state: Any, slot: "_ChatSlot") -> bool:
         caps.backend,
     )
     return True
+
+
+def _off_backend_pick(state, slot, cfg, live) -> bool:
+    """Whether *live* runs a backend other than the one *slot* is picked onto.
+
+    Only a picked chat, or one whose session was started on a pick (one
+    cleared while a hard Stop's respawn on it was starting), is judged; other
+    unpicked chats follow the gateway default as before.
+    """
+    key = effective_session_key(slot)
+    if live is None:
+        return False
+    if not slot_backend_override(slot) and state.sessions.allocation_backend_override(key) is None:
+        return False
+    picked = slot_backend(slot, cfg.agent.member_acp_backend, cfg.agent.acp_backend, key)
+    return capabilities_of(live).backend != picked
+
+
+def _arm_reset_off_backend_pick(state, slot, cfg) -> None:
+    """Queue a reset when a picked chat's live session runs another backend.
+
+    A backend pick is applied between turns: the switch queues a reset, and a
+    session that came up on another backend (a hard Stop respawns on the
+    gateway default) is caught here, before the turn acquires it.
+    """
+    from kiro_crew.dashboard.session_control import arm_model_switch_reset
+
+    if _off_backend_pick(
+        state, slot, cfg, state.sessions.get_provider(effective_session_key(slot))
+    ):
+        logger.info("Slot %s live session is off its backend pick; resetting it", slot.key)
+        arm_model_switch_reset(state, slot)
+
+
+async def _reclaim_off_backend_pick(state, slot, cfg, claimed, claim):
+    """The claim to run the turn on, made again on the pick when it is off it.
+
+    The check before the claim cannot see a hard Stop's respawn that registers
+    the old backend after it ran, so the claimed session is judged again under
+    the lease. A mismatch is reset and claimed again, as a stale hook
+    projection is; with sub-agents attached the reset is queued instead, since
+    it would release the runtime they run on.
+    """
+    from kiro_crew.dashboard.session_control import arm_model_switch_reset
+
+    if cfg is None or not _off_backend_pick(state, slot, cfg, claimed[0]):
+        return claimed
+    key = effective_session_key(slot)
+    if await subagents_attached_async(state, slot, key, "reclaim_off_backend_pick"):
+        arm_model_switch_reset(state, slot)
+        return claimed
+    logger.info("Slot %s claimed a session off its backend pick; reclaiming it", slot.key)
+    slot.forget_session_model_state()
+    await state.sessions.reset(key)
+    claimed = await claim()
+    adopt = getattr(state.sessions, "adopt_turn", None)
+    if callable(adopt):
+        adopt(key)
+    return claimed
 
 
 def _live_session_off_slot_agent(state: Any, slot: "_ChatSlot", agent: str | None) -> bool:
