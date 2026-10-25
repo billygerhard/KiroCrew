@@ -1214,6 +1214,13 @@ def fallback_backend() -> str:
     return _fallback_backend(selectable_backends())
 
 
+def _registers_on_first_need() -> bool:
+    """Read this home's ``harnesses.json`` if this process has not; True when it added any."""
+    from kiro_crew.operator_backends import ensure_operator_backends_registered
+
+    return bool(ensure_operator_backends_registered())
+
+
 def resolve_selected_backend(value: object) -> str:
     """Coerce a persisted ``agent.acp_backend`` to a backend this build can serve.
 
@@ -1265,6 +1272,12 @@ def resolve_selected_backend(value: object) -> str:
     # config load would bury that notice under copies of a vaguer one.
     if isinstance(value, str) and value in _host_unservable:
         return floor
+    if isinstance(value, str) and _registers_on_first_need():
+        # A harnesses.json backend this process had not read yet (only the gateway
+        # registers at boot); the floor is right only once that file is read.
+        selectable = selectable_backends()
+        if value in selectable:
+            return value
     # Once per disk read of the config files: ``load()`` and run-time callers repeat it.
     # Imported here (circular import): the config sections import this module.
     from kiro_crew.config.sections_agent_fields import _warn_agent_field_once
