@@ -8554,6 +8554,14 @@
       "signs_in_with_api_key": "চ্যাটগুলো এই গেটওয়েতে সেট করা KIRO_API_KEY দিয়ে সাইন ইন করে।",
       "continue_with_kiro": "Kiro দিয়ে চালিয়ে যাও"
     },
+    "backendSelector": {
+      "backend_name": "ব্যাকএন্ড: {{name}}",
+      "default_backend": "ডিফল্ট ব্যাকএন্ড",
+      "backend_list": "ব্যাকএন্ড তালিকা",
+      "backend_list_unavailable": "ব্যাকএন্ড তালিকা পাওয়া যাচ্ছে না",
+      "no_backends_registered": "কোনো ব্যাকএন্ড নিবন্ধিত নেই",
+      "default": "ডিফল্ট"
+    },
     "guideLinkNotice": {
       "unknown": "এই ভার্সনে এই জায়গাটা নেই।",
       "check_updates": "আপডেট দেখো",

@@ -8554,6 +8554,14 @@
       "signs_in_with_api_key": "Chats melden sich mit dem auf diesem Gateway gesetzten KIRO_API_KEY an.",
       "continue_with_kiro": "Weiter mit Kiro"
     },
+    "backendSelector": {
+      "backend_name": "Backend: {{name}}",
+      "default_backend": "Standard-Backend",
+      "backend_list": "Backend-Liste",
+      "backend_list_unavailable": "Backend-Liste nicht verfügbar",
+      "no_backends_registered": "Keine Backends registriert",
+      "default": "Standard"
+    },
     "guideLinkNotice": {
       "unknown": "Diesen Ort gibt es in dieser Version nicht.",
       "check_updates": "Nach Updates suchen",

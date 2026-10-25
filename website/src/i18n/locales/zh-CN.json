@@ -8391,6 +8391,14 @@
       "signs_in_with_api_key": "聊天使用此网关上设置的 KIRO_API_KEY 登录。",
       "continue_with_kiro": "使用 Kiro 继续"
     },
+    "backendSelector": {
+      "backend_name": "后端：{{name}}",
+      "default_backend": "默认后端",
+      "backend_list": "后端列表",
+      "backend_list_unavailable": "无法获取后端列表",
+      "no_backends_registered": "未注册任何后端",
+      "default": "默认"
+    },
     "guideLinkNotice": {
       "unknown": "这个版本里没有这个地方。",
       "check_updates": "检查更新",

@@ -8717,6 +8717,14 @@
       "signs_in_with_api_key": "Le chat accedono con la KIRO_API_KEY impostata su questo gateway.",
       "continue_with_kiro": "Continua con Kiro"
     },
+    "backendSelector": {
+      "backend_name": "Backend: {{name}}",
+      "default_backend": "Backend predefinito",
+      "backend_list": "Elenco backend",
+      "backend_list_unavailable": "Elenco backend non disponibile",
+      "no_backends_registered": "Nessun backend registrato",
+      "default": "Predefinito"
+    },
     "guideLinkNotice": {
       "unknown": "Questo posto non c’è in questa versione.",
       "check_updates": "Controlla gli aggiornamenti",

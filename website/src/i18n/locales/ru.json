@@ -8880,6 +8880,14 @@
       "signs_in_with_api_key": "Чаты входят с KIRO_API_KEY, заданным на этом шлюзе.",
       "continue_with_kiro": "Продолжить с Kiro"
     },
+    "backendSelector": {
+      "backend_name": "Бэкенд: {{name}}",
+      "default_backend": "Бэкенд по умолчанию",
+      "backend_list": "Список бэкендов",
+      "backend_list_unavailable": "Список бэкендов недоступен",
+      "no_backends_registered": "Нет зарегистрированных бэкендов",
+      "default": "По умолчанию"
+    },
     "guideLinkNotice": {
       "unknown": "В этой версии нет такого места.",
       "check_updates": "Проверить обновления",

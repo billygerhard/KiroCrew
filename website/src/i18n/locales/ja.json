@@ -8391,6 +8391,14 @@
       "signs_in_with_api_key": "チャットはこのゲートウェイに設定された KIRO_API_KEY でサインインします。",
       "continue_with_kiro": "Kiro で続ける"
     },
+    "backendSelector": {
+      "backend_name": "バックエンド: {{name}}",
+      "default_backend": "既定のバックエンド",
+      "backend_list": "バックエンド一覧",
+      "backend_list_unavailable": "バックエンド一覧を取得できません",
+      "no_backends_registered": "登録されたバックエンドがありません",
+      "default": "既定"
+    },
     "guideLinkNotice": {
       "unknown": "このバージョンにはこの場所がありません。",
       "check_updates": "アップデートを確認",

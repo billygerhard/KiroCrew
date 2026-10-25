@@ -8717,6 +8717,14 @@
       "signs_in_with_api_key": "Les discussions se connectent avec la KIRO_API_KEY définie sur cette passerelle.",
       "continue_with_kiro": "Continuer avec Kiro"
     },
+    "backendSelector": {
+      "backend_name": "Backend : {{name}}",
+      "default_backend": "Backend par défaut",
+      "backend_list": "Liste des backends",
+      "backend_list_unavailable": "Liste des backends indisponible",
+      "no_backends_registered": "Aucun backend enregistré",
+      "default": "Par défaut"
+    },
     "guideLinkNotice": {
       "unknown": "Cet endroit n’existe pas dans cette version.",
       "check_updates": "Rechercher des mises à jour",

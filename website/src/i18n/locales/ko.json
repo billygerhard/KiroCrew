@@ -8391,6 +8391,14 @@
       "signs_in_with_api_key": "채팅은 이 게이트웨이에 설정된 KIRO_API_KEY로 로그인합니다.",
       "continue_with_kiro": "Kiro로 계속"
     },
+    "backendSelector": {
+      "backend_name": "백엔드: {{name}}",
+      "default_backend": "기본 백엔드",
+      "backend_list": "백엔드 목록",
+      "backend_list_unavailable": "백엔드 목록을 사용할 수 없음",
+      "no_backends_registered": "등록된 백엔드 없음",
+      "default": "기본값"
+    },
     "guideLinkNotice": {
       "unknown": "이 버전에는 이 위치가 없습니다.",
       "check_updates": "업데이트 확인",
