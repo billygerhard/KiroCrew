@@ -64,9 +64,9 @@ from kiro_crew.acp.types import (
     ACP_BACKENDS_HARNESS_OWNED_SESSIONS,
     ACP_BACKENDS_MEMBER_DISPATCH,
 )
-from kiro_crew.agent_sdk.backends_registered import is_registered_backend
 from kiro_crew.agent_sdk import host_auth
 from kiro_crew.agent_sdk.backends import ACP_BACKENDS_SHARED_RUNTIME_ONLY_FOR_CHATS
+from kiro_crew.agent_sdk.backends_registered import is_registered_backend
 from kiro_crew.agent_sdk.tool_gate import (
     ADAPTER_EXPOSED_CREDENTIAL_LEAVES,
     adapter_expose_files,
