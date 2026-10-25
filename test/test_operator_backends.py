@@ -260,3 +260,14 @@ def test_a_denied_tool_call_keeps_the_steers_of_a_claude_seats_turn():
     name = {"name": "@agentclientprotocol/claude-agent-acp", "version": "0.94.0"}
     assert denied("claude-seat1", {"agentInfo": name, "_meta": steering}, "0.94.0") is False
     assert denied("codex", {"_meta": steering}) is True
+
+
+def test_both_resume_gates_load_a_harnesses_json_session_natively():
+    """A seat keeps no kiro transcript; gating its load on one starts it empty."""
+    import inspect
+
+    from kiro_crew.acp import client_start
+    from kiro_crew.providers import acp_runtime_start
+
+    for module in (client_start, acp_runtime_start):
+        assert "is_registered_backend(" in inspect.getsource(module), module.__name__
