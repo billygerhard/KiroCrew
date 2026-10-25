@@ -36,6 +36,8 @@ def _make_context_builder():
 def _make_state(tmp_path, session_map):
     """DashboardState wired for _run_chat with a REAL SessionMap."""
     sessions = MagicMock(count=0)
+    # No session started on a backend pick, as for a real SessionManager.
+    sessions.allocation_backend_override = MagicMock(return_value=None)
     sessions.remove = AsyncMock()
     sessions.get_pid = MagicMock(return_value=None)
     # Route the slack-link reads/writes the mirror gate uses through the real map.
