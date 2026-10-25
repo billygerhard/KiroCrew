@@ -363,6 +363,12 @@ async def run_gateway(
     from kiro_crew.resource_status_container_limit import start_container_limit_notice
 
     start_container_limit_notice(cfg)
+    # ── Operator backends (harnesses.json) ──
+    # Additive, after the platform booted and before any service binds, so the
+    # first chat already sees a configured default that names an operator id.
+    from kiro_crew.operator_backends import register_operator_backends
+
+    register_operator_backends(cfg)
 
     # ── Aggregate cgroup ceiling for all agent scopes ──
     # The per-spawn scope wrapper (sandbox.cgroup_scope_argv) bounds ONE spawn
