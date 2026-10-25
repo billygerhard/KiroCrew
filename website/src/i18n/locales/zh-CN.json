@@ -11375,6 +11375,14 @@
       "sign_in_save_failed": "无法完成设置。点“{{button}}”重试。",
       "continue_with_kiro": "使用 Kiro 继续",
       "continue_with_kiro_cli": "使用 Kiro CLI 继续"
+    },
+    "backendSelector": {
+      "backend_name": "后端：{{name}}",
+      "default_backend": "默认后端",
+      "backend_list": "后端列表",
+      "backend_list_unavailable": "无法获取后端列表",
+      "no_backends_registered": "未注册任何后端",
+      "default": "默认"
     }
   },
   "hooks": {

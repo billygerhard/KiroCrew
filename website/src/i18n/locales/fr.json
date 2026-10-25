@@ -11911,6 +11911,14 @@
       "sign_in_save_failed": "Impossible de terminer la configuration. Appuie sur « {{button}} » pour réessayer.",
       "continue_with_kiro": "Continuer avec Kiro",
       "continue_with_kiro_cli": "Continuer avec Kiro CLI"
+    },
+    "backendSelector": {
+      "backend_name": "Backend : {{name}}",
+      "default_backend": "Backend par défaut",
+      "backend_list": "Liste des backends",
+      "backend_list_unavailable": "Liste des backends indisponible",
+      "no_backends_registered": "Aucun backend enregistré",
+      "default": "Par défaut"
     }
   },
   "hooks": {

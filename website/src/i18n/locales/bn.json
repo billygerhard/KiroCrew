@@ -11643,6 +11643,14 @@
       "sign_in_save_failed": "সেটআপ শেষ করা যায়নি। আবার চেষ্টা করতে \"{{button}}\" চাপো।",
       "continue_with_kiro": "Kiro দিয়ে চালিয়ে যাও",
       "continue_with_kiro_cli": "Kiro CLI দিয়ে চালিয়ে যাও"
+    },
+    "backendSelector": {
+      "backend_name": "ব্যাকএন্ড: {{name}}",
+      "default_backend": "ডিফল্ট ব্যাকএন্ড",
+      "backend_list": "ব্যাকএন্ড তালিকা",
+      "backend_list_unavailable": "ব্যাকএন্ড তালিকা পাওয়া যাচ্ছে না",
+      "no_backends_registered": "কোনো ব্যাকএন্ড নিবন্ধিত নেই",
+      "default": "ডিফল্ট"
     }
   },
   "hooks": {

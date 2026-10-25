@@ -6441,6 +6441,14 @@
       "zoom_in": "Zoom in",
       "zoom_out": "Zoom out",
       "zoom_percent": "{{percent}}%"
+    },
+    "backendSelector": {
+      "backend_name": "Backend: {{name}}",
+      "default_backend": "Default backend",
+      "backend_list": "Backend list",
+      "backend_list_unavailable": "Backend list unavailable",
+      "no_backends_registered": "No backends registered",
+      "default": "Default"
     }
   },
   "connectedComputers": {

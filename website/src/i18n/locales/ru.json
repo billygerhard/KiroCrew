@@ -12179,6 +12179,14 @@
       "sign_in_save_failed": "Не удалось завершить настройку. Нажми «{{button}}», чтобы попробовать снова.",
       "continue_with_kiro": "Продолжить с Kiro",
       "continue_with_kiro_cli": "Продолжить с Kiro CLI"
+    },
+    "backendSelector": {
+      "backend_name": "Бэкенд: {{name}}",
+      "default_backend": "Бэкенд по умолчанию",
+      "backend_list": "Список бэкендов",
+      "backend_list_unavailable": "Список бэкендов недоступен",
+      "no_backends_registered": "Нет зарегистрированных бэкендов",
+      "default": "По умолчанию"
     }
   },
   "hooks": {

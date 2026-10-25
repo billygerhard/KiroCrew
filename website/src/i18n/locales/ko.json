@@ -11375,6 +11375,14 @@
       "sign_in_save_failed": "설정을 마치지 못했습니다. ‘{{button}}’을(를) 눌러 다시 시도하세요.",
       "continue_with_kiro": "Kiro로 계속",
       "continue_with_kiro_cli": "Kiro CLI로 계속"
+    },
+    "backendSelector": {
+      "backend_name": "백엔드: {{name}}",
+      "default_backend": "기본 백엔드",
+      "backend_list": "백엔드 목록",
+      "backend_list_unavailable": "백엔드 목록을 사용할 수 없음",
+      "no_backends_registered": "등록된 백엔드 없음",
+      "default": "기본값"
     }
   },
   "hooks": {
