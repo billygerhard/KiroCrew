@@ -193,7 +193,7 @@ export function harnessList({ backends, selectable, current }: {
    *
    * KIRO is always named by the shared helper, before the policy-id fallback.
    */
-  const nameOf = (value: string): string => acpBackendName({ id: value, policy_id: probe(value)?.policy_id })
+  const nameOf = (value: string): string => acpBackendName({ id: value, policy_id: probe(value)?.policy_id, label: probe(value)?.label })
 
   /**
    * Why every session start refuses this harness on this host, in first-run setup's
