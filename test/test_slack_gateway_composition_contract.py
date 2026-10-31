@@ -339,6 +339,7 @@ _BASE_SURFACE: dict[str, tuple[tuple[str, str, str], ...]] = {
             "method",
             "(self, name: 'str', store: 'Any', *, fresh: 'bool') -> 'bool'",
         ),
+        ("_embedding_repair_pressure", "method", "(self) -> 'str | None'"),
         ("_repair_member_memory", "async method", "(self) -> 'None'"),
         ("_start_embeddings", "async method", "(self) -> 'None'"),
         ("_auto_migrate_memory", "async method", "(self) -> 'None'"),
