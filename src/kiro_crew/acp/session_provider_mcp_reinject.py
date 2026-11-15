@@ -195,6 +195,16 @@ async def _load_after_the_close(
     raise AssertionError("unreachable: the last attempt raises or returns")
 
 
+def _closed_by_stop(self: AcpSessionProvider) -> "asyncio.Future[None] | None":
+    """The ``session/close`` a Stop sent because the turn ignored its cancel, or None.
+
+    ``session_handle_dispatch._close_unacked_session``: that session is reloaded on
+    the path below, so its conversation carries on.
+    """
+    closing = getattr(self._handle, "closed_after_unacked_cancel", None)
+    return closing if isinstance(closing, asyncio.Future) else None
+
+
 async def _apply_pending_mcp_reinjection(self: AcpSessionProvider) -> None:
     """Re-send this session's projection if a config change is pending.
 
@@ -237,8 +247,13 @@ async def _apply_pending_mcp_reinjection(self: AcpSessionProvider) -> None:
     session through ``terminate_session``, whose KAS verb deletes the stored
     record -- the conversation this apply exists to keep. Inside the scope that
     teardown is the record-keeping eviction instead.
+
+    A session a Stop closed (:func:`_closed_by_stop`) takes the same path with its
+    close already sent: it is always loaded again, whatever set it would carry.
     """
-    if not getattr(self, "_mcp_reinject_pending", False):
+    stopped = _closed_by_stop(self)
+    was_pending = bool(getattr(self, "_mcp_reinject_pending", False))
+    if not was_pending and stopped is None:
         return
     old = self._handle
     sid = old.session_id
@@ -249,18 +264,24 @@ async def _apply_pending_mcp_reinjection(self: AcpSessionProvider) -> None:
         return
     # Consumed here, before any await: see the docstring.
     self._mcp_reinject_pending = False
+    if stopped is not None:
+        # The close must land before the load, or the engine still holds the id.
+        await asyncio.wait({stopped}, timeout=30.0)
+        logger.info("session %s: reloading after the close that ended its unacked turn", sid)
+    else:
+        logger.info(
+            "session %s: MCP config changed; re-sending its projection before this turn",
+            sid,
+        )
     agent = old.active_agent or runtime._agent or None
-    logger.info(
-        "session %s: MCP config changed; re-sending its projection before this turn",
-        sid,
-    )
     # The reload keeps the batch kind the session was projected for.
     from kiro_crew.agent_sdk.kas_project_hooks import person_turn_claim
 
     person = getattr(old, "kas_folder_hooks_projected", False) is True
-    # Whether this apply sent ``session/close``: after it the engine holds nothing
-    # of the session, so a failed load cannot fall back to the resident copy.
-    closed = False
+    # Whether ``session/close`` was sent, by this apply or by a Stop before it: after
+    # it the engine holds nothing of the session, so a failed load cannot fall back to
+    # the resident copy.
+    closed = stopped is not None
     started = time.monotonic()
     # What the resident session's start recorded for background jobs, which the load
     # rewrites as it composes: put back while that session runs on (kept or refused).
@@ -290,7 +311,7 @@ async def _apply_pending_mcp_reinjection(self: AcpSessionProvider) -> None:
         # A session whose start recorded the set it was sent is evicted only once the
         # load is composed and carries a different one; any other is evicted first.
         recorded = getattr(old, "mcp_projection_fingerprint", "")
-        comparable = isinstance(recorded, str) and bool(recorded)
+        comparable = not closed and isinstance(recorded, str) and bool(recorded)
         compare: dict[str, Any] = {}
         if comparable:
 
@@ -313,7 +334,7 @@ async def _apply_pending_mcp_reinjection(self: AcpSessionProvider) -> None:
 
             compare["before_send"] = _send_if_changed
         with runtime.keep_record_on_teardown(sid), person_turn_claim(person):
-            if not comparable:
+            if not comparable and not closed:
                 closed = True
                 await runtime.evict_session(sid)
             try:
@@ -340,7 +361,9 @@ async def _apply_pending_mcp_reinjection(self: AcpSessionProvider) -> None:
             background_tasks.restore_session_jobs(self._session_key or "", jobs_before)
         if not isinstance(exc, Exception):
             # A cancel is no verdict on the change: it is applied at the next boundary.
-            self._mcp_reinject_pending = True
+            # A Stop's close is kept on the handle, which stays until the swap.
+            if was_pending:
+                self._mcp_reinject_pending = True
             raise
         timed_out = _timed_out(exc)
         logger.warning(
@@ -365,7 +388,10 @@ async def _apply_pending_mcp_reinjection(self: AcpSessionProvider) -> None:
         if timed_out:
             _LOAD_TIMED_OUT_SIDS.add(sid)
         lost = AcpError(
-            "The MCP change could not be loaded into this chat, and its session was "
+            "This chat's session was closed by Stop and could not be reloaded; "
+            "the chat reconnects on a new session."
+            if stopped is not None
+            else "The MCP change could not be loaded into this chat, and its session was "
             "already closed for it; the chat reconnects on a new session."
         )
         lost.session_unknown = True
@@ -440,7 +466,7 @@ async def apply_pending_mcp_reinjection(self: AcpSessionProvider) -> None:
     mark alone would say the old report is current. ``AcpProvider.mcp_reinject_pending``
     reads both, so a reader of a worker's report waits for the reloaded one.
     """
-    if not getattr(self, "_mcp_reinject_pending", False):
+    if not getattr(self, "_mcp_reinject_pending", False) and _closed_by_stop(self) is None:
         return
     self._mcp_reinject_applying = True
     try:
