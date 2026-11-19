@@ -56,7 +56,6 @@ _POPULATED: dict = {
     "model": "model-m",
     "reasoning_effort": "high",
     "_effort_overlay_clear": True,
-    "backend": "codex",
     "autocompact_pct": 44.0,
     "turn_timeout_secs": 28800,
     "_dismissed_source_links": {K1, K2},
