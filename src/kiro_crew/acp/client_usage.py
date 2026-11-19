@@ -26,7 +26,7 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from kiro_crew import platform_compat
-from kiro_crew.acp import compaction_summary
+from kiro_crew.acp import compaction_summary, seat_rate_limits
 from kiro_crew.acp._dispatch import (
     NATIVE_COMPACTION_CANCELLED,
     add_credits,
@@ -39,7 +39,6 @@ from kiro_crew.acp._dispatch import (
     redact_text,
     sum_credit_values,
 )
-from kiro_crew.acp import seat_rate_limits
 from kiro_crew.acp.client_timeouts import _POST_COMPACTION_METADATA_GRACE_SECS, _READ_TIMEOUT
 from kiro_crew.acp.stale_compaction import consume_stale_compaction_status
 from kiro_crew.acp.transport_errors import (
