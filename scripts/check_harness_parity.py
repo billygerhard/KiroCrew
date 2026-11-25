@@ -56,6 +56,7 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Set as AbcSet
 from dataclasses import dataclass
 from typing import Iterable
 
@@ -493,6 +494,7 @@ X_REGISTRATION_PENDING: dict[str, str] = {
 # membership rides standard ACP, routing, or something off the wire.
 HARNESS_EXEMPT_SETS: dict[str, str] = {
     "ACP_BACKENDS_KNOWN": "routing-only: the acp_backend vocabulary",
+    "ACP_BACKENDS_BUILTIN": "routing-only: which acp_backend ids ship a harness class",
     "ACP_BACKENDS_KIRO_FAMILY": "routing-only: kiro-cli and KAS as a family",
     "ACP_BACKENDS_ACP_RUNTIME": "routing-only: AcpRuntime vs AcpClient transport",
     "ACP_BACKENDS_ACP_CLIENT_SPAWNABLE": "routing-only: which spawn branch runs",
@@ -670,10 +672,12 @@ def live_sets(root: str = REPO_ROOT) -> dict[str, frozenset[str]]:
         from kiro_crew.agent_sdk import backends
     finally:
         sys.path.pop(0)
+    # A live view (``ACP_BACKENDS_KNOWN`` over builtin and registered ids) is a
+    # ``collections.abc.Set`` rather than a frozenset; it is read as its current members.
     return {
         k: frozenset(v)
         for k, v in vars(backends).items()
-        if k.startswith("ACP_BACKENDS_") and isinstance(v, frozenset)
+        if k.startswith("ACP_BACKENDS_") and isinstance(v, (frozenset, AbcSet))
     }
 
 

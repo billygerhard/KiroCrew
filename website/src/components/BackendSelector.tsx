@@ -5,6 +5,7 @@ import { Check, ChevronDown, Cpu } from 'lucide-react'
 import { backendRow, useBackends } from '../hooks/useBackends'
 import { useListboxKeyboard } from '../hooks/useListboxKeyboard'
 import ErrorNotice from './ErrorNotice'
+import { useOverlayRoot } from './overlayRoot'
 import { i18nT } from '../i18n/t'
 
 interface BackendSelectorProps {
@@ -39,6 +40,7 @@ export default function BackendSelector({ value, onSelect, disabled, triggerTest
   const inputRef = useRef<HTMLElement | null>(null)
   const state = useBackends()
   const current = backendRow(state, value)
+  const overlayRoot = useOverlayRoot()
 
   useEffect(() => {
     if (!open) return
@@ -151,7 +153,7 @@ export default function BackendSelector({ value, onSelect, disabled, triggerTest
             )
           })}
         </div>,
-        document.body,
+        overlayRoot,
       )}
     </div>
   )

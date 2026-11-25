@@ -408,11 +408,17 @@ async def test_a_real_code_change_still_falls_back(monkeypatch: pytest.MonkeyPat
         return reader, writer
 
     monkeypatch.setattr(stub_mod.transport, "connect", _connect)
-    monkeypatch.setattr(stub_link_mod, "_own_code_fingerprints", lambda: ("newtree", "mtime:new-tree"))
+    monkeypatch.setattr(
+        stub_link_mod, "_own_code_fingerprints", lambda: ("newtree", "mtime:new-tree")
+    )
     with pytest.raises(stub_mod.StaleGenerationError, match="does not match"):
         await stub_mod.handshake(
             "ignored.sock",
-            {"type": "register", "stub_uuid": "generation-probe", "stub_code_fingerprint": "newtree"},
+            {
+                "type": "register",
+                "stub_uuid": "generation-probe",
+                "stub_code_fingerprint": "newtree",
+            },
         )
 
 
