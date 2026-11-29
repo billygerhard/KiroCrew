@@ -168,7 +168,9 @@ def person_only_directive_refuser(
             return
         if event.kind != CONTEXT_EVENT_TOOL_RESULT:
             tool = session_directive.directive_tool_from_call(
-                event.mcp_server_name or "", event.tool_name or "", event.wire_title or ""
+                event.mcp_server_name or "",
+                event.tool_name or "",
+                getattr(event, "claude_mcp_tool_name", "") or event.wire_title or "",
             )
             if tool in USER_ORIGIN_DIRECTIVES:
                 person_only_calls[call_id] = tool

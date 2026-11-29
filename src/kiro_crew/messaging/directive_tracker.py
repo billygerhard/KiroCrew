@@ -124,7 +124,9 @@ class DirectiveTracker:
         if self._claim_parked is None:
             return
         resolved = session_directive.directive_tool_from_call(
-            server, tool_name, getattr(event, "wire_title", "") or ""
+            server,
+            tool_name,
+            getattr(event, "claude_mcp_tool_name", "") or getattr(event, "wire_title", "") or "",
         )
         raw = getattr(event, "raw_tool_params", None)
         if resolved and raw is not None:

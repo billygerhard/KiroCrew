@@ -611,8 +611,15 @@ async def _on_tool_call(turn: _ChatTurn, event) -> None:
         # which select_tool_title fills from a shell call's
         # model-authored rawInput.description. A shell call, or any
         # other tool, records nothing and can claim nothing.
+        # claude-agent-acp from 0.109 titles an MCP call
+        # ``<server>: <tool>``, no longer ``mcp__<server>__<tool>``, so
+        # on claude the adapter's own ``_meta.claudeCode.toolName``
+        # stamp (claude_mcp_tool_name, never the title) names the call;
+        # the refinement path below inherits the result by tool_call_id.
         _dir_for_digest = session_directive.directive_tool_from_call(
-            event.mcp_server_name or "", event.tool_name or "", event.wire_title or ""
+            event.mcp_server_name or "",
+            event.tool_name or "",
+            getattr(event, "claude_mcp_tool_name", "") or event.wire_title or "",
         )
         if _dir_for_digest:
             _pending_dir_for_digest[event.tool_call_id] = _dir_for_digest
