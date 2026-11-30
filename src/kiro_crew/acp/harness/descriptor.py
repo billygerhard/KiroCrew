@@ -102,6 +102,18 @@ ROUTING_SESSION_CONFIG = "session_config"
 ROUTING_NATIVE_ASK = "native_ask"
 ROUTINGS = frozenset({ROUTING_AGENT_SPEC, ROUTING_SESSION_CONFIG, ROUTING_NATIVE_ASK})
 
+# ── Turn usage ──
+# Where a harness puts each turn's token counts and cost, when it is not the flat
+# ``session/prompt`` result keys every builtin reader already takes. Named for the
+# shape, never a vendor; :mod:`kiro_crew.acp.declared_turn_usage` reads each one.
+# Empty means the harness reports none.
+
+#: The ``session/prompt`` result's ``_meta.usage``: camelCase counts whose
+#: ``inputTokens`` includes the cached reads, ``modelCalls`` and ``costUsdTicks``
+#: (1e-10 USD). Measured on Grok Build 1.0.96.
+TURN_USAGE_META_USAGE = "meta_usage"
+TURN_USAGE_SHAPES = frozenset({TURN_USAGE_META_USAGE})
+
 #: Substrings of a command-line token that switch a harness's own permission
 #: prompts off. A ``native_ask`` descriptor is selectable only because its harness
 #: asks by default, so a token carrying one of these is refused rather than
@@ -242,6 +254,7 @@ DESCRIPTOR_KEYS: frozenset[str] = frozenset(
         "session_family",
         "capabilities_from",
         "capabilities",
+        "turn_usage",
     }
 )
 
@@ -308,6 +321,10 @@ class HarnessDescriptor:
     #: The measured capability names (see the module docstring). ``None`` means
     #: not declared; an empty tuple is a declaration of none.
     capabilities: tuple[str, ...] | None = None
+    #: The shape of the usage each turn reports (see :data:`TURN_USAGE_SHAPES`).
+    #: Declaring one also records the harness as reporting turn usage, so a turn
+    #: that reports none billed none. Empty means it reports none.
+    turn_usage: str = ""
 
     @property
     def label(self) -> str:
@@ -511,6 +528,15 @@ def validate_descriptor(
     if descriptor.mcp_delivery not in MCP_DELIVERIES:
         allowed = ", ".join(sorted(MCP_DELIVERIES))
         reasons.append(f"{prefix}mcp_delivery is not one of: {allowed}")
+
+    # Refused rather than ignored: a misspelled shape would read as declared and
+    # record the harness as reporting usage, so every turn would bill nothing.
+    if descriptor.turn_usage and descriptor.turn_usage not in TURN_USAGE_SHAPES:
+        allowed = ", ".join(sorted(TURN_USAGE_SHAPES))
+        reasons.append(
+            f"{prefix}turn_usage is not one of: {allowed} "
+            f"(omit it for a harness that reports no turn usage)"
+        )
 
     # Rejected rather than ignored, and rejected for ``off`` in particular: a
     # silently-dropped tier would read as honoured and spawn the child at the
@@ -797,6 +823,8 @@ def descriptor_from_mapping(
         capabilities, cap_reasons = _string_tuple(prefix, "capabilities", raw.get("capabilities"))
         reasons += cap_reasons
         reasons += _capability_reasons(prefix, capabilities)
+    turn_usage, usage_reasons = _optional_string(prefix, "turn_usage", raw.get("turn_usage"), "")
+    reasons += usage_reasons
 
     descriptor = HarnessDescriptor(
         id=declared_id,
@@ -814,6 +842,7 @@ def descriptor_from_mapping(
         session_family=session_family,
         capabilities_from=capabilities_from,
         capabilities=capabilities,
+        turn_usage=turn_usage,
     )
     reasons += validate_descriptor(descriptor, taken_ids=taken_ids, position=position)
     if reasons:
