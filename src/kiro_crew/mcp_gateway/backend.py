@@ -1054,6 +1054,15 @@ async def _sandboxed_backend_argv(
 
     if managed_control_plane or platform_compat.IS_WINDOWS:
         return argv, None, False
+    # Fork: a shared backend follows the operator's ``agent.sandbox='off'``, as
+    # crons do (9bfb8c27c7). The agents it serves run unconfined, so confining
+    # only the backend protects nothing and breaks servers that start setuid
+    # helpers (``/bin/ps`` answers EPERM under Seatbelt), which stopped
+    # dev-tools' simulator and worktree tools after the 2026-11-30 rebase.
+    from kiro_crew.sandbox_tiers import configured_sandbox_mode
+
+    if await asyncio.to_thread(configured_sandbox_mode) == "off":
+        return argv, None, False
     # A value the daemon itself already runs with is the host's own (a CUDA or
     # toolchain ``LD_LIBRARY_PATH``), loaded into gatewayd before any backend:
     # only a value the spawn env introduces is a declaration's choice.

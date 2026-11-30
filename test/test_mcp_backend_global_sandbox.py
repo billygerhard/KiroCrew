@@ -90,6 +90,14 @@ def test_a_shared_backend_gets_the_standard_profile_its_temp_and_a_cgroup(wraps,
     ]
 
 
+def test_agent_sandbox_off_keeps_the_direct_exec(wraps, monkeypatch):
+    """Fork: with ``agent.sandbox='off'`` the agents run unconfined, so a shared
+    backend does too (a Seatbelt wrap refused setuid helpers like ``/bin/ps``)."""
+    monkeypatch.setattr("kiro_crew.sandbox_tiers.configured_sandbox_mode", lambda: "off")
+    assert _run("dev-tools") == (["npx", "-y", "srv"], None, False)
+    assert wraps == []
+
+
 def test_an_attested_managed_server_keeps_the_direct_exec(wraps):
     assert _run("kirocrew-core", managed=True) == (["npx", "-y", "srv"], None, False)
     assert wraps == []
