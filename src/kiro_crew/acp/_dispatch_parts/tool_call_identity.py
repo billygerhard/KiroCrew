@@ -22,6 +22,7 @@ from kiro_crew.acp.harness_tool_names import (
     MAX_HARNESS_TOOL_NAME_LEN,
 )
 from kiro_crew.acp_backends import ACP_BACKEND_ANTIGRAVITY, ACP_BACKEND_CLAUDE, ACP_BACKEND_CODEX
+from kiro_crew.agent_sdk.capability_inheritance import capability_source
 from kiro_crew.mcp_gateway.tool_surface import mcp_identity_name, mcp_identity_unreadable
 from kiro_crew.platform.tool_paths import _TARGET_PATH_MAX_NODES
 
@@ -272,8 +273,12 @@ def _bounded_harness_tool_name(name: object) -> str:
 
 
 def claude_mcp_stamp(update: dict[str, Any], *, backend: str) -> str:
-    """Read Claude's own tool name, including built-ins, from its metadata."""
-    if backend == ACP_BACKEND_CLAUDE:
+    """Read Claude's own tool name, including built-ins, from its metadata.
+
+    A harnesses.json backend that takes claude's capabilities (a Claude seat,
+    ``claude-seat1``) runs the same claude-agent-acp, so its stamp is read too.
+    """
+    if capability_source(backend) == ACP_BACKEND_CLAUDE:
         meta = update.get("_meta")
         claude = meta.get("claudeCode") if isinstance(meta, dict) else None
         return _bounded_harness_tool_name(_str_field(claude, "toolName"))
