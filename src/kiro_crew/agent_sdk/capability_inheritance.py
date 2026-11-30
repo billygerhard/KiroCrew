@@ -112,6 +112,17 @@ def record_capabilities_from(backend_id: str, source: str) -> None:
     _capabilities_from[backend_id] = source
 
 
+#: The set a descriptor's ``turn_usage`` declaration admits its id to. Not a
+#: capability NAME: claiming it without a shape Crew can read would record every
+#: turn as billing nothing, so only the validated ``turn_usage`` field reaches it.
+TURN_USAGE_SET = "ACP_BACKENDS_REPORT_USAGE"
+
+
+def record_reports_turn_usage(backend_id: str) -> None:
+    """Admit *backend_id* to :data:`TURN_USAGE_SET` (its descriptor declared a shape)."""
+    _declared_members.setdefault(id(_sets_by_name[TURN_USAGE_SET]), set()).add(backend_id)
+
+
 def record_declared_capabilities(backend_id: str, names: Iterable[str]) -> None:
     """Admit *backend_id* to the runtime set behind each declared capability name.
 
@@ -184,6 +195,8 @@ __all__ = [
     "REFUSED_DESCRIPTOR_CAPABILITIES",
     "declared_capabilities",
     "record_declared_capabilities",
+    "record_reports_turn_usage",
+    "TURN_USAGE_SET",
     "InheritingSet",
     "capability_source",
     "forget_capabilities_from",

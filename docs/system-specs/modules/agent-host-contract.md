@@ -688,6 +688,23 @@ establishes no usage for it, and DeepSeek because its `usage_update` carries
 context occupancy (`used`, `size`), which feeds the context meter rather than
 `TurnUsage`, and its captured `session/prompt` result carries no token counts.
 
+A `harnesses.json` descriptor joins the set by declaring `turn_usage`, the shape
+its turns report usage in (`acp/harness/descriptor.py` `TURN_USAGE_SHAPES`, read by
+`acp/declared_turn_usage.py` on the shared-runtime prompt path). An unknown shape
+refuses the descriptor; omitting the field leaves the harness reporting none, as
+before. The one shape today:
+
+- `meta_usage` -- the `session/prompt` result's `_meta.usage`, turn-scoped:
+  `inputTokens` (which INCLUDES `cachedReadTokens`, so Crew subtracts the cached
+  reads and writes to keep the four `TurnUsage` counts disjoint), `outputTokens`,
+  `cachedReadTokens`, `cacheCreationTokens`, `modelCalls` (to `num_turns`) and
+  `costUsdTicks` in 1e-10 USD (to `cost_usd`). Measured on Grok Build 1.0.96
+  (`grok agent stdio`, `test/fixtures/operator_harness_frames/grok/turn-usage-live.jsonl`):
+  five recorded turns fit $2 / $0.50 / $6 per million uncached / cached / output
+  tokens exactly only with the cached reads counted inside `inputTokens`. Grok's
+  `_x.ai/session_notification` `turn_completed` repeats the same usage; Crew reads
+  the result only, so a turn is counted once.
+
 **A provider must declare:** its billing unit, its quota API (or none), how its
 token is discovered, and its unattributable-overhead model.
 

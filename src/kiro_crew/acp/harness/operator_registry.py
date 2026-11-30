@@ -35,6 +35,7 @@ from kiro_crew.agent_sdk.backends import Routing, register_selectable_backend
 from kiro_crew.agent_sdk.capability_inheritance import (
     record_capabilities_from,
     record_declared_capabilities,
+    record_reports_turn_usage,
 )
 from kiro_crew.agent_sdk.operator_backend_registry import (
     is_registered_backend,
@@ -127,6 +128,8 @@ def _record_capabilities(descriptor: HarnessDescriptor, capability_source: str) 
         record_capabilities_from(descriptor.id, capability_source)
     else:
         record_declared_capabilities(descriptor.id, inferred_capabilities(descriptor))
+    if descriptor.turn_usage:
+        record_reports_turn_usage(descriptor.id)
 
 
 def load_and_register_operator_descriptors(*, path=None) -> list[str]:

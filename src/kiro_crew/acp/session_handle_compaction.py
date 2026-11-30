@@ -36,6 +36,7 @@ from kiro_crew.acp.client import (
     compaction_failure_is_transient,
     parse_slash_command,
 )
+from kiro_crew.acp.declared_turn_usage import parse_declared_turn_usage
 from kiro_crew.acp.stale_compaction import consume_stale_compaction_status
 from kiro_crew.acp.types import (
     ACP_BACKEND_KAS,
@@ -392,10 +393,29 @@ def _track_prompt_usage(self: AcpSessionHandle, result: Any) -> None:
     reports per-turn token counts on the prompt response; kiro-cli's
     response carries only ``stopReason``, so ``parse_prompt_token_usage``
     returns None there and the stats are untouched (harness parity).
+
+    A ``harnesses.json`` backend that declares a ``turn_usage`` shape is read in
+    that shape instead (:mod:`kiro_crew.acp.declared_turn_usage`): its tokens,
+    its turn's cost in USD and its model-call count. Every other backend reads
+    None there, so its stats are untouched.
     """
     tokens = parse_prompt_token_usage(result)
     if tokens is not None:
         self.last_prompt_stats.apply_prompt_token_usage(*tokens)
+        return
+    declared = parse_declared_turn_usage(self.backend, result)
+    if declared is None:
+        return
+    stats = self.last_prompt_stats
+    stats.apply_prompt_token_usage(
+        declared.input_tokens,
+        declared.output_tokens,
+        declared.cache_read_tokens,
+        declared.cache_write_tokens,
+    )
+    # Turn-scoped, so added as it stands (no session-cumulative baseline to delta).
+    stats.cost_usd += declared.cost_usd
+    stats.metered_calls += declared.model_calls
 
 
 def _track_metadata(self: AcpSessionHandle, msg: JsonRpcMessage) -> None:
