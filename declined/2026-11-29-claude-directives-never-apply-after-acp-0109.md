@@ -1,6 +1,7 @@
 ---
 title: Directive tools (monitor_start and others) never apply on claude-agent-acp 0.109+, which titles MCP calls "<server>: <tool>"
 labels: bug
+declined: already reported as https://github.com/kirodotdev/KiroCrew/issues/43182 (fix in open PR https://github.com/kirodotdev/KiroCrew/pull/43455)
 fork-fix: billygerhard/KiroCrew 2baaccc9d0 (evidence only; leave it out of the filed body)
 ---
 

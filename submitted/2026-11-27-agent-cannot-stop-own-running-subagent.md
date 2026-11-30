@@ -1,6 +1,7 @@
 ---
 title: An agent can't stop a sub-agent it started once that run is running
 labels: enhancement
+issue: https://github.com/kirodotdev/KiroCrew/issues/45042
 ---
 
 ## What happens
