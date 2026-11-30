@@ -687,10 +687,10 @@ async def resolve_spawn_masks(
     re-derived: re-deriving it would put the filesystem read back on the loop.
 
     Keyed on the ROUTING, never on codex's identity: the preflight re-checks
-    ``acp_tool_gate.is_enforced`` itself, so this cannot mask a harness this core
-    does not enforce, and a ``SESSION_CONFIG`` harness gets the same treatment by
-    declaring the same routing. Each caller passes its own *backend*: codex, or a
-    ``session_config`` descriptor
+    ``tool_gate.masks_credentials`` itself, so this cannot mask a harness whose
+    routing is outside ``CREDENTIAL_MASKED_ROUTINGS``, and a ``SESSION_CONFIG`` or
+    ``NATIVE_ASK`` harness gets the same treatment by declaring that routing. Each
+    caller passes its own *backend*: codex, or a descriptor
     (:class:`~kiro_crew.acp.harness.operator.DescriptorHarness`).
     """
     from kiro_crew.acp import client as client_mod

@@ -7,7 +7,8 @@ rather than as a module-level ``ACP_BACKEND*`` constant:
 
 * the id joins ``ACP_BACKENDS_KNOWN`` (a live view, so earlier imports see it);
 * its routing joins ``ACP_BACKEND_ROUTING`` (and ``ACP_BACKEND_PERMISSION_CONFIG``
-  for ``session_config``), so ``routing_for`` answers a real mechanism;
+  for ``session_config``, ``ACP_BACKEND_PROMPT_COMMAND_ALLOWLIST`` for
+  ``native_ask``), so ``routing_for`` answers a real mechanism;
 * its policy id joins ``POLICY_ID_BY_BACKEND`` (self-named), so a governance rule,
   ``spawn_run(backend=...)`` and ``session_set_backend`` can name it;
 * its provider label, model namespace and session family are recorded here.
@@ -29,9 +30,11 @@ from typing import Any, FrozenSet, Optional, Tuple
 
 from kiro_crew.agent_sdk.backends import (
     ACP_BACKEND_PERMISSION_CONFIG,
+    ACP_BACKEND_PROMPT_COMMAND_ALLOWLIST,
     ACP_BACKEND_ROUTING,
     ACP_BACKENDS_ACP_RUNTIME,
     ACP_BACKENDS_KNOWN,
+    NATIVE_ASK_PROMPT_COMMANDS,
     POLICY_ID_BY_BACKEND,
     Routing,
     _registered_known,
@@ -125,6 +128,10 @@ def register_known_backend(
     ACP_BACKEND_ROUTING[backend_id] = routing
     if pair is not None:
         ACP_BACKEND_PERMISSION_CONFIG[backend_id] = pair
+    if routing is Routing.NATIVE_ASK:
+        # Its harness's own slash commands can turn its asking off; see
+        # ``NATIVE_ASK_PROMPT_COMMANDS``.
+        ACP_BACKEND_PROMPT_COMMAND_ALLOWLIST[backend_id] = NATIVE_ASK_PROMPT_COMMANDS
     POLICY_ID_BY_BACKEND[backend_id] = backend_id
     _REGISTERED_PROVIDER_LABELS[backend_id] = label
     _REGISTERED_MODEL_NAMESPACE[backend_id] = model_namespace or backend_id
@@ -233,6 +240,7 @@ def _reset_registered_backends() -> None:
     for backend_id in list(_registered_known):
         ACP_BACKEND_ROUTING.pop(backend_id, None)
         ACP_BACKEND_PERMISSION_CONFIG.pop(backend_id, None)
+        ACP_BACKEND_PROMPT_COMMAND_ALLOWLIST.pop(backend_id, None)
         POLICY_ID_BY_BACKEND.pop(backend_id, None)
         _baseline.discard(backend_id)
         _selectable.discard(backend_id)

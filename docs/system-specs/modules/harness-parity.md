@@ -428,6 +428,14 @@ Where new work goes:
 - A new owner is also listed in `VOCABULARY_PATHS` and imported at the foot of
   `agent_sdk/backends.py`; `test_harness_parity.py` pins the two lists equal.
 
+A `harnesses.json` descriptor's `routing` is one of `agent_spec`, `session_config`
+(both enforced) or `native_ask` (declared, not enforced, but spawned under the OS
+credential mask with a required `min_sandbox`, answered allow-once, and with a prompt
+command allowlist row). `native_ask` is keyed positively on `Routing.NATIVE_ASK`
+(`tool_gate.masks_credentials`, `answers_permission_once`), never on the absence of
+another routing; the contract is in
+[agent-host-contract](agent-host-contract.md).
+
 A `harnesses.json` backend that launches a builtin's own adapter (a Claude seat is
 claude-agent-acp with its own `CLAUDE_CONFIG_DIR`) declares `capabilities_from` that
 builtin; a `session_family` of `claude-code` implies `claude`, and `"none"` opts out.

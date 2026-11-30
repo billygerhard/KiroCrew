@@ -836,10 +836,12 @@ the harness reports it running. That is stated at
 alternative — inventing a private ACP method to ask over — would have broken this
 profile's own declared invariant of adding no method, capability or `_meta` field.
 
-There is one further gap this run recorded rather than closed, in
-`tool_gate.ENFORCED_ROUTINGS`'s own comment: `is_enforced()` answers both "does a
-non-ROUTED verdict refuse this session" and "does this harness get the OS credential
-mask", and those only coincide for the harnesses carried today.
+This run also recorded that `is_enforced()` answered both "does a non-ROUTED verdict
+refuse this session" and "does this harness get the OS credential mask". The two now
+have separate answers: `ENFORCED_ROUTINGS` refuses, and `CREDENTIAL_MASKED_ROUTINGS`
+(every enforced routing plus the declared `NATIVE_ASK`) masks, read through
+`tool_gate.masks_credentials` by the mask, the sandbox-floor refusal, the
+`agent.harness_sandbox` floor, the per-chat MCP path and the agent-socket pickup.
 
 The other is what onboarding a harness with a *different shape* of credential home
 surfaced. Every earlier harness's override variable stood in for its token's parent

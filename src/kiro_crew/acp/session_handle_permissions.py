@@ -73,6 +73,7 @@ from kiro_crew.agent_sdk.backends import (
     ACP_BACKEND_CLAUDE,
     ACP_BACKENDS_CREW_ENFORCES_SPEC_TOOLS_SETTINGS,
     ACP_BACKENDS_SHARED_RUNTIME_CHILD_CALLS_MARKED,
+    answers_permission_once,
     permission_value_for,
 )
 from kiro_crew.constants import (
@@ -212,15 +213,17 @@ async def approve_tool(
             ) or resolved_id
     if resolved_id is None:
         resolved_id = OPTION_ALLOW_ONCE
-    if capability.once_only:
-        # An allow-always would stop the harness asking about this Connection
-        # tool, and the gateway proxy refuses every call no approval was minted
-        # for. Crew keeps its own approval memory; the harness is answered once.
+    once_only = capability.once_only or answers_permission_once(
+        getattr(self._runtime, "acp_backend", "") or ""
+    )
+    if once_only:
+        # An allow-always would stop the harness asking. For a Connection tool the
+        # gateway proxy then refuses every call no approval was minted for; for a
+        # NATIVE_ASK harness, its asking is the only route later calls have to
+        # Crew's gate. Crew keeps its own approval memory; the harness is answered once.
         resolved_id = once_for_always(resolved_id, recorded or {})
     # A canonical literal no recorded id replaced is answered with the offered id of its kind.
-    offered_id = offered_allow_id(
-        resolved_id, gate_event, always=wants_always and not capability.once_only
-    )
+    offered_id = offered_allow_id(resolved_id, gate_event, always=wants_always and not once_only)
     if offered_id is None:
         logger.warning(
             "approve_tool: req=%s offers no allow of the kind asked for; refusing",

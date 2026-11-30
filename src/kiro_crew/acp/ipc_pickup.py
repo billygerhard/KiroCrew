@@ -1,6 +1,7 @@
 """Put an agent-socket pickup on a Kiro Crew server's element for an enforced harness.
 
-An enforced harness (``tool_gate.is_enforced``: codex, opencode, goose, pi) runs
+A credential-masked harness (``tool_gate.masks_credentials``: codex, opencode,
+goose, pi, and a ``native_ask`` operator harness) runs
 under an OS credential mask that hides the gateway's internal secret from its whole
 process tree, so the Kiro Crew servers it launches have no credential and every
 gateway-backed tool is refused. The gateway's agent socket
@@ -23,7 +24,7 @@ from collections.abc import Callable
 from typing import Any
 
 from kiro_crew.agent_ipc_wire import BRIDGE_PICKUP_PREFIX, GATEWAY_PID_ENV, PICKUP_ENV
-from kiro_crew.agent_sdk.tool_gate import is_enforced
+from kiro_crew.agent_sdk.tool_gate import masks_credentials
 from kiro_crew.mcp_cleanup import CONTROL_PLANE_SERVERS
 from kiro_crew.mcp_gateway import STUB_MODULE
 from kiro_crew.mcp_gateway.hashing import expand_stub_flags
@@ -84,11 +85,12 @@ def with_ipc_pickups(
 ) -> list[dict[str, Any]]:
     """*servers* with a fresh pickup on each element :data:`PICKUP_SERVERS` names.
 
-    Unchanged (the same list) unless *backend* is enforced, *session_token* is set,
-    and this gateway process serves an agent socket the pickup could be redeemed on.
-    Fail-soft: any failure leaves the element as it was, which is today's behaviour.
+    Unchanged (the same list) unless *backend* is credential-masked, *session_token*
+    is set, and this gateway process serves an agent socket the pickup could be
+    redeemed on. Fail-soft: any failure leaves the element as it was, which is
+    today's behaviour.
     """
-    if not is_enforced(backend or "") or not session_token:
+    if not masks_credentials(backend or "") or not session_token:
         return servers
     from kiro_crew.dashboard.agent_ipc import agent_socket_bound, issue_pickup
 

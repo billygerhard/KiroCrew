@@ -482,6 +482,18 @@ class Routing(str, Enum):
     permissions, a trust boundary: the file is read-only package data, named by
     absolute path, and nothing the agent says can change which file is named.
 
+    ``NATIVE_ASK`` -- the harness asks over ``session/request_permission`` in its
+    own default mode, and there is nothing Crew applies or reads back. **Declared,
+    not enforced**, the same trust as ``SEEDED_SETTINGS``: such a harness also
+    approves some calls itself (Grok Build runs its built-in read-only shell
+    commands, ``mkdir`` and ``touch`` included, its MCP tool lookup, and anything
+    its own or a project's allow rules cover, without asking), and Crew never sees
+    those. It is outside ``tool_gate.ENFORCED_ROUTINGS``, so a session is not
+    refused, but it is in ``tool_gate.CREDENTIAL_MASKED_ROUTINGS``: the OS credential
+    mask is applied to its child, because its self-approved reads never reach the
+    gate. Its allow is answered once (:func:`answers_permission_once`) so an
+    "always" never switches the harness's asking off.
+
     ``UNVERIFIED`` -- Kiro Crew has NOT established how, or whether, this harness
     can be made to ask. This member exists so "we do not know" is a state a
     caller must handle rather than an absent case that falls through to a
@@ -493,6 +505,7 @@ class Routing(str, Enum):
     SEEDED_SETTINGS = "seeded_settings"
     VERIFIED_SEEDED_SETTINGS = "verified_seeded_settings"
     VERIFIED_GATE_EXTENSION = "verified_gate_extension"
+    NATIVE_ASK = "native_ask"
     UNVERIFIED = "unverified"
 
 
@@ -724,6 +737,15 @@ ACP_BACKEND_PROMPT_COMMAND_ALLOWLIST: dict = {
     ),
 }
 
+#: The commands a ``NATIVE_ASK`` registration may be prompted with. The row is
+#: added for each such id at registration
+#: (``operator_backend_registry.register_known_backend``), because its harness is
+#: one Crew has not measured and a command-shaped prompt can turn its asking off:
+#: Grok Build advertises ``/always-approve [on|off]``. Only the commands that read
+#: or compact are let through; every other command-shaped first token is refused
+#: before the wire.
+NATIVE_ASK_PROMPT_COMMANDS: frozenset = frozenset({"compact", "context"})
+
 #: Harness id -> the session modes that a SESSION_CONFIG member must never be seen in.
 #:
 #: The routing write proves the permission option's value when a session opens, and
@@ -859,6 +881,17 @@ def prompt_command_issue(backend: str, texts: Iterable[str]) -> str:
 def routing_for(backend: str) -> "Routing":
     """The routing mechanism for *backend*, failing closed on an unknown id."""
     return ACP_BACKEND_ROUTING.get(backend, Routing.UNVERIFIED)
+
+
+def answers_permission_once(backend: str) -> bool:
+    """Whether every allow *backend* is sent is its allow-once option.
+
+    True for a ``NATIVE_ASK`` harness. Its allow-always options (Grok Build offers
+    ``allow-edits-session``, ``always-allow`` and ``allow-always-domain``) make it
+    stop asking about later calls, and its asking is the only route by which those
+    calls reach Crew's gate. Crew keeps its own approval memory either way.
+    """
+    return routing_for(backend) is Routing.NATIVE_ASK
 
 
 def permission_config_for(backend: str) -> tuple:

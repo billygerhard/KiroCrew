@@ -78,6 +78,7 @@ from kiro_crew.agent_sdk.backends import (
     ACP_BACKENDS_CREW_ENFORCES_SPEC_TOOLS_SETTINGS,
     ACP_BACKENDS_DIRECT_CLIENT_CHILD_CALLS_MARKED,
     ACP_BACKENDS_PERMISSION_KIND_FROM_TOOL_CALL,
+    answers_permission_once,
     permission_value_for,
     session_config_drift_issue,
 )
@@ -376,6 +377,9 @@ async def approve_tool(
         # the rest of the process; Crew's spec allowlist rows judge only a call
         # that asks.
         or getattr(self, "backend", None) in (ACP_BACKEND_OPENCODE, ACP_BACKEND_GOOSE)
+        # A NATIVE_ASK harness stops asking about later calls once answered
+        # allow-always, and its asking is their only route to Crew's gate.
+        or answers_permission_once(getattr(self, "backend", None) or "")
     )
     offered = (self._permission_options.get(request_id) or {}) if once_only else {}
     if resolved_id is None:

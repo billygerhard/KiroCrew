@@ -109,6 +109,7 @@ from kiro_crew.acp.types import (
     AcpEvent,
     JsonRpcMessage,
 )
+from kiro_crew.agent_sdk.backends import ACP_BACKEND_PROMPT_COMMAND_ALLOWLIST, prompt_command_issue
 from kiro_crew.context_assembly.mcp_servers import sign_in_started_block
 from kiro_crew.metrics.chat_runtime_share import (
     chat_leases_on,
@@ -301,6 +302,24 @@ async def prompt(
             self._session_id,
             summarize_prompt_structure(prompt_blocks),
         )
+        # The same refusal ``client_turn`` makes, on the shared runtime: a harness
+        # whose prompt parser runs ``/<name>`` as its own command can be told by
+        # prompt text alone to stop asking (``ACP_BACKEND_PROMPT_COMMAND_ALLOWLIST``).
+        # A membership test, so a harness outside the table gains no call here
+        # (harness-parity H13). Raised before the write: ``_run_turn`` releases the
+        # turn on a builder failure, and nothing reaches the harness.
+        backend = getattr(self._runtime, "acp_backend", "") or ""
+        if backend in ACP_BACKEND_PROMPT_COMMAND_ALLOWLIST:
+            issue = prompt_command_issue(
+                backend,
+                [
+                    block.get("text", "")
+                    for block in prompt_blocks
+                    if isinstance(block, dict) and block.get("type") == "text"
+                ],
+            )
+            if issue:
+                raise AcpError(issue, transient=False, user_worded=True)
         # What the model is told is seen by the batch guard (``acp.batch_guard``),
         # which reads its setting off the event loop first.
         await batch_guard.refresh_feeding(getattr(self, "_batch_window", None))

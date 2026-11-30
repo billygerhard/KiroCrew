@@ -514,7 +514,10 @@ class KiroPrerequisiteService:
 
         def sandbox_facts() -> tuple[bool, bool, list[str]]:
             from kiro_crew.agent_sdk.backends import registered_backends
-            from kiro_crew.agent_sdk.tool_gate import configured_harness_sandbox_mode, is_enforced
+            from kiro_crew.agent_sdk.tool_gate import (
+                configured_harness_sandbox_mode,
+                masks_credentials,
+            )
 
             available = sandbox.detect_backend() != "none"
             # Whether a session could START with no OS backend: the platform
@@ -535,7 +538,7 @@ class KiroPrerequisiteService:
                 else sorted(
                     backend
                     for backend in registered_backends()
-                    if is_enforced(backend)
+                    if masks_credentials(backend)
                     and not sandbox.credential_mask_applies(
                         configured_harness_sandbox_mode(backend)
                     )

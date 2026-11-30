@@ -82,18 +82,42 @@ MODEL_SOURCES = frozenset({MODEL_SOURCE_ACP_ADVERTISED, MODEL_SOURCE_STATIC})
 # ── Routing (selectability gate) ──
 # How a session's permission decision reaches the harness. A descriptor is
 # registered as KNOWN whenever it validates, but SELECTABLE only when routing is
-# one of these two verified forms; anything else (absent, or an unrecognized
-# string) registers the harness as known-but-unselectable — a visible row in
-# Settings with a reason, never a servable backend. This mirrors the
-# ImportSource precedent: a descriptor never names code, so the only routings it
-# may claim are the two the generic mask path can honour.
+# one of these forms; anything else (absent, or an unrecognized string) registers
+# the harness as known-but-unselectable — a visible row in Settings with a reason,
+# never a servable backend. This mirrors the ImportSource precedent: a descriptor
+# never names code, so the only routings it may claim are the ones the generic
+# path can honour (two enforced, one declared).
 
 #: The permission decision travels as an agent-spec (``--agent``-style) selection.
 ROUTING_AGENT_SPEC = "agent_spec"
 #: The permission decision travels over ``session/set_config_option``; requires a
 #: ``permission_config`` object naming the option and the value to set.
 ROUTING_SESSION_CONFIG = "session_config"
-ROUTINGS = frozenset({ROUTING_AGENT_SPEC, ROUTING_SESSION_CONFIG})
+#: The harness asks over ``session/request_permission`` on its own, in its default
+#: mode, with nothing for Crew to apply or read back. DECLARED, not enforced (the
+#: same trust as the ``claude`` builtin's seeded settings): the harness also
+#: approves some calls itself and Crew never sees those. It is spawned under the
+#: OS credential mask, so ``min_sandbox`` is required, and an always-approve flag
+#: on its command line is refused here.
+ROUTING_NATIVE_ASK = "native_ask"
+ROUTINGS = frozenset({ROUTING_AGENT_SPEC, ROUTING_SESSION_CONFIG, ROUTING_NATIVE_ASK})
+
+#: Substrings of a command-line token that switch a harness's own permission
+#: prompts off. A ``native_ask`` descriptor is selectable only because its harness
+#: asks by default, so a token carrying one of these is refused rather than
+#: spawned. Lowercased before matching. Not a security boundary (the operator
+#: writes the file): it stops the obvious misconfiguration of declaring
+#: ``native_ask`` while launching the harness in its skip-all mode.
+NATIVE_ASK_FORBIDDEN_TOKEN_PARTS: tuple[str, ...] = (
+    "always-approve",
+    "auto-approve",
+    "yolo",
+    "skip-permissions",
+    "bypass-permissions",
+    "bypasspermissions",
+    "dangerously",
+    "allow-all",
+)
 
 # ── Minimum sandbox tier (a descriptor may only TIGHTEN) ──
 # ``session_config`` is an ENFORCED routing, and the OS credential mask is its
@@ -428,8 +452,9 @@ def validate_descriptor(
 
     A descriptor that validates with no recognized ``routing`` is VALID — it is
     known-but-unselectable, not malformed. Only an internally inconsistent
-    routing (session_config without permission_config, or permission_config on a
-    non-session_config routing) is a reason here.
+    routing (session_config without permission_config, permission_config on a
+    non-session_config routing, or native_ask without a ``min_sandbox`` tier or
+    with an always-approve token on its command line) is a reason here.
     """
     prefix = _reason_prefix(position)
     reasons: list[str] = []
@@ -534,6 +559,8 @@ def validate_descriptor(
             f"on the command line, and agent_args is the only block that can "
             f"deliver it)"
         )
+    elif descriptor.routing == ROUTING_NATIVE_ASK:
+        reasons += _native_ask_reasons(prefix, descriptor)
     if descriptor.permission_config is not None:
         if descriptor.routing != ROUTING_SESSION_CONFIG:
             reasons.append(
@@ -557,6 +584,43 @@ def validate_descriptor(
             if not isinstance(model, str) or not model:
                 reasons.append(f"{prefix}models[{index}] is not a non-empty string")
 
+    return reasons
+
+
+def _native_ask_reasons(prefix: str, descriptor: HarnessDescriptor) -> list[str]:
+    """Why a ``native_ask`` descriptor cannot be selectable, or ``[]``.
+
+    Two couplings. The routing is declared, not enforced, so the OS credential
+    mask is what keeps the harness's self-approved reads off the credential homes,
+    and that mask exists only at a sandbox tier: ``min_sandbox`` must name one. And
+    the routing's whole claim is that the harness asks, so a command-line token that
+    turns its prompts off contradicts it. A reason names the token's block and
+    position, never its text, which is operator input.
+    """
+    reasons: list[str] = []
+    if descriptor.min_sandbox not in MIN_SANDBOX_TIERS:
+        allowed = ", ".join(sorted(MIN_SANDBOX_TIERS))
+        reasons.append(
+            f"{prefix}routing is 'native_ask' but min_sandbox is not one of: {allowed} "
+            f"(the harness approves some calls itself, so it must run under the OS "
+            f"credential mask, which only a sandbox tier applies)"
+        )
+    for block, tokens in (
+        ("argv", descriptor.argv),
+        ("agent_args", descriptor.agent_args),
+        ("model_args", descriptor.model_args),
+    ):
+        if not isinstance(tokens, (tuple, list)):
+            continue
+        for index, token in enumerate(tokens):
+            if not isinstance(token, str):
+                continue
+            lowered = token.lower()
+            if any(part in lowered for part in NATIVE_ASK_FORBIDDEN_TOKEN_PARTS):
+                reasons.append(
+                    f"{prefix}{block}[{index}] turns the harness's own permission "
+                    f"prompts off, which contradicts routing 'native_ask'"
+                )
     return reasons
 
 
