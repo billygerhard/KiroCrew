@@ -569,9 +569,10 @@ class KiroPrerequisiteService:
             ) and not sandbox._floor_mandates_sandbox(sandbox._governance_sandbox_floor())
             mask_applies = sandbox.credential_mask_applies(sandbox.configured_sandbox_mode())
             # Where the configured tier drops the mask, a harness is held back only
-            # when the session start refuses it (``sandbox_floor_refusal``): one whose
-            # ``agent.harness_sandbox`` floor applies the mask, or one the Windows
-            # harness mask runs, is not.
+            # when the session start refuses it (``sandbox_floor_refusal``, at the tier
+            # that session starts at): one whose ``agent.harness_sandbox`` floor or
+            # descriptor ``min_sandbox`` applies the mask, one the Windows harness mask
+            # runs, or a builtin's clone that starts unmasked like it, is not.
             blocked = (
                 []
                 if mask_applies
