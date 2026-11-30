@@ -601,19 +601,37 @@ _FLOOR_WARNED: set[tuple[str, str]] = set()
 
 
 def harness_sandbox_mode(backend: str, mode: str, floors: object) -> str:
-    """The tier a session of *backend* starts at: *mode* raised to its ``agent.harness_sandbox`` floor.
+    """The tier a session of *backend* starts at: *mode* raised to its floors.
 
-    The floor only raises: ``auto`` lifts ``off`` to the standard tier and ``strict``
-    lifts ``off`` or ``auto`` to strict, ranked on the governance ``sandbox`` scale as
-    the ``sandbox.min_level`` clamp ranks them (that clamp still applies at the wrap).
-    It is read for a credential-masked harness only (:func:`masks_credentials`), the
-    ones :func:`enforce_sandbox_floor` refuses unwrapped; any other harness, and an
-    entry holding any other value, keeps *mode*.
+    Two floors, both only raising. The ``agent.harness_sandbox`` entry: ``auto`` lifts
+    ``off`` to the standard tier and ``strict`` lifts ``off`` or ``auto`` to strict,
+    ranked on the governance ``sandbox`` scale as the ``sandbox.min_level`` clamp ranks
+    them (that clamp still applies at the wrap). It is read for a credential-masked
+    harness only (:func:`masks_credentials`), the ones :func:`enforce_sandbox_floor`
+    refuses unwrapped; any other harness, and an entry holding any other value, keeps
+    *mode*. Then the ``min_sandbox`` a ``harnesses.json`` descriptor declared, the
+    same value ``_resolve_spawn_plan`` raises the child to: applied here too, so a
+    surface that judges the harness before a session (and the factory that picks the
+    session's tier) reads the tier the spawn uses instead of refusing an enforced
+    descriptor the spawn would have masked.
 
     No I/O, so the caller that picks a session's backend resolves its tier ONCE: the
     credential-mask preflight and the wrap both read that one tier, and the preflight
     cannot pass on a tier the wrap does not apply.
     """
+    from kiro_crew.agent_sdk.operator_backend_registry import registered_min_sandbox
+
+    tier = _harness_floor_mode(backend, mode, floors)
+    declared = registered_min_sandbox(backend)
+    if not declared:
+        return tier
+    from kiro_crew.sandbox_tiers import raise_sandbox_mode
+
+    return raise_sandbox_mode(tier, declared)
+
+
+def _harness_floor_mode(backend: str, mode: str, floors: object) -> str:
+    """*mode* raised to *backend*'s ``agent.harness_sandbox`` entry; see :func:`harness_sandbox_mode`."""
     if not masks_credentials(backend) or not isinstance(floors, dict):
         return mode
     floor = floors.get(backend)
@@ -646,7 +664,7 @@ def configured_harness_sandbox_mode(backend: str) -> str:
 
     mode = sandbox.configured_sandbox_mode()
     if not masks_credentials(backend):
-        return mode
+        return harness_sandbox_mode(backend, mode, None)
     try:
         # Local import, as ``sandbox_tiers.configured_sandbox_mode`` does: this leaf must
         # not pull the config loader in at import time.
@@ -655,7 +673,7 @@ def configured_harness_sandbox_mode(backend: str) -> str:
         floors = KiroCrewConfig.load().agent.harness_sandbox
     except Exception:
         logger.warning("Could not read agent.harness_sandbox; no floor for %s", backend)
-        return mode
+        return harness_sandbox_mode(backend, mode, None)
     return harness_sandbox_mode(backend, mode, floors)
 
 

@@ -516,7 +516,7 @@ class KiroPrerequisiteService:
             from kiro_crew.agent_sdk.backends import registered_backends
             from kiro_crew.agent_sdk.tool_gate import (
                 configured_harness_sandbox_mode,
-                masks_credentials,
+                sandbox_floor_refusal,
             )
 
             available = sandbox.detect_backend() != "none"
@@ -530,18 +530,18 @@ class KiroPrerequisiteService:
                 sandbox.unsandboxed_exec_permitted_by()
             ) and not sandbox._floor_mandates_sandbox(sandbox._governance_sandbox_floor())
             mask_applies = sandbox.credential_mask_applies(sandbox.configured_sandbox_mode())
-            # Where the configured tier drops the mask, a harness whose
-            # ``agent.harness_sandbox`` floor applies it is not held back.
+            # Where the configured tier drops the mask, a harness is held back
+            # exactly when a session start refuses it: the launch's own predicate
+            # at the tier that session starts at (an ``agent.harness_sandbox``
+            # floor or a descriptor's ``min_sandbox`` applies the mask; a
+            # builtin's clone starts unmasked like the builtin).
             blocked = (
                 []
                 if mask_applies
                 else sorted(
                     backend
                     for backend in registered_backends()
-                    if masks_credentials(backend)
-                    and not sandbox.credential_mask_applies(
-                        configured_harness_sandbox_mode(backend)
-                    )
+                    if sandbox_floor_refusal(backend, configured_harness_sandbox_mode(backend))
                 )
             )
             return available, unsandboxed_permitted, blocked

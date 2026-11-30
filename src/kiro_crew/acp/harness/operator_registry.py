@@ -176,6 +176,7 @@ def load_and_register_operator_descriptors(*, path=None) -> list[str]:
                 session_family=descriptor.session_family,
                 runtime=True,
                 session_array=descriptor.mcp_delivery == MCP_DELIVERY_SESSION_ARRAY,
+                min_sandbox=descriptor.min_sandbox,
             )
             register_operator_harness(descriptor)
             _record_capabilities(descriptor, capability_source)

@@ -65,6 +65,11 @@ _registered_session_array: set[str] = set()
 #: Registered id -> declared model source and static list.
 _REGISTERED_MODEL_SOURCE: dict[str, Tuple[str, Tuple[str, ...]]] = {}
 
+#: Registered id -> its descriptor's ``min_sandbox`` (absent when it declared none).
+#: Read by ``tool_gate.harness_sandbox_mode``, the one tier resolution every
+#: pre-session check and every session start shares.
+_REGISTERED_MIN_SANDBOX: dict[str, str] = {}
+
 #: The model source a descriptor declares when its harness lists its own models.
 MODEL_SOURCE_ACP_ADVERTISED = "acp_advertised"
 
@@ -83,6 +88,7 @@ def register_known_backend(
     session_family: str = "",
     runtime: bool = True,
     session_array: bool = False,
+    min_sandbox: str = "",
 ) -> None:
     """Teach this build to SPELL a new (config-authored) backend id.
 
@@ -142,6 +148,13 @@ def register_known_backend(
         _registered_runtime.add(backend_id)
     if session_array:
         _registered_session_array.add(backend_id)
+    if min_sandbox:
+        _REGISTERED_MIN_SANDBOX[backend_id] = min_sandbox
+
+
+def registered_min_sandbox(backend: str) -> str:
+    """The ``min_sandbox`` tier *backend*'s descriptor declared, or ``""``."""
+    return _REGISTERED_MIN_SANDBOX.get(backend, "")
 
 
 def is_registered_backend(backend: str) -> bool:
@@ -254,6 +267,7 @@ def _reset_registered_backends() -> None:
     _REGISTERED_MODEL_NAMESPACE.clear()
     _REGISTERED_SESSION_FAMILY.clear()
     _REGISTERED_MODEL_SOURCE.clear()
+    _REGISTERED_MIN_SANDBOX.clear()
     from kiro_crew.operator_backends import _reset_operator_backends_loaded
 
     _reset_operator_backends_loaded()
@@ -266,6 +280,7 @@ __all__ = [
     "provider_label_for",
     "register_known_backend",
     "registered_backend_ids",
+    "registered_min_sandbox",
     "registered_model_namespace",
     "registered_model_source",
     "registered_session_array",
