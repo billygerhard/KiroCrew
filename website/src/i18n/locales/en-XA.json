@@ -9434,6 +9434,14 @@
       "zoom_out": "[Žøøɱ øùţ ············]",
       "zoom_percent": "[{{percent}}% ··]"
     },
+    "backendSelector": {
+      "backend_name": "[Ɓàçķèñð: {{name}} ··············]",
+      "default_backend": "[Ðèƒàùĺţ ƀàçķèñð ··············]",
+      "backend_list": "[Ɓàçķèñð ĺìşţ ···········]",
+      "backend_list_unavailable": "[Ɓàçķèñð ĺìşţ ùñàṽàìĺàƀĺè ·················]",
+      "no_backends_registered": "[Ñø ƀàçķèñðş ŕèğìşţèŕèð ···············]",
+      "default": "[Ðèƒàùĺţ ···········]"
+    },
     "crewPrFacts": {
       "read": "[ŕèàð {{time}} ········]"
     },

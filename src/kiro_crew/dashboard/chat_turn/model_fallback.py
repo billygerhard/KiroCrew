@@ -49,7 +49,10 @@ if TYPE_CHECKING:
         redact_credentials,
         redact_exfiltration_urls,
         resolve_pin_spelling,
+        slot_backend,
+        slot_backend_override,
         slot_switch_session_lock,
+        subagents_attached_async,
     )
     from kiro_crew.dashboard.chat_turn.recovery import (
         _session_stop_generation_for,
@@ -157,6 +160,84 @@ def _live_session_off_slot_agent(state: Any, slot: "_ChatSlot", agent: str | Non
         live,
     )
     return True
+
+
+def _off_backend_pick(state, slot, cfg, live) -> bool:
+    """Whether *live* runs a backend other than the one *slot* is picked onto.
+
+    A picked chat, or one whose session was started on a pick (one cleared
+    while a hard Stop's respawn on it was starting), is judged against its
+    pick. An unpicked chat is judged against the gateway default only when the
+    live backend and the default share a session family (the Claude seats):
+    the seat failover rotates the default off a full seat, and an unpicked
+    chat left on the old seat's process kept hitting that seat's limit while
+    the dashboard showed it on the new one (2026-10-30). Moving within a
+    family resumes the same session, so nothing is replayed. Other unpicked
+    chats follow the gateway default as before.
+    """
+    key = effective_session_key(slot)
+    if live is None:
+        return False
+    running = capabilities_of(live).backend
+    if not slot_backend_override(slot) and state.sessions.allocation_backend_override(key) is None:
+        from kiro_crew.agent_sdk.operator_backend_registry import same_session_family
+
+        # Only a live session in a family can be off the default it follows,
+        # so any other one is settled without resolving the default.
+        if not same_session_family(running, running):
+            return False
+        picked = slot_backend(slot, cfg.agent.member_acp_backend, cfg.agent.acp_backend, key)
+        return running != picked and same_session_family(running, picked)
+    picked = slot_backend(slot, cfg.agent.member_acp_backend, cfg.agent.acp_backend, key)
+    return running != picked
+
+
+def _arm_reset_off_backend_pick(state, slot, cfg) -> None:
+    """Queue a reset when a picked chat's live session runs another backend.
+
+    A backend pick is applied between turns: the switch queues a reset, and a
+    session that came up on another backend (a hard Stop respawns on the
+    gateway default) is caught here, before the turn acquires it.
+    """
+    from kiro_crew.dashboard.session_control import arm_model_switch_reset
+
+    if _off_backend_pick(
+        state, slot, cfg, state.sessions.get_provider(effective_session_key(slot))
+    ):
+        logger.info("Slot %s live session is off its backend pick; resetting it", slot.key)
+        arm_model_switch_reset(state, slot)
+
+
+async def _reclaim_off_backend_pick(state, slot, cfg, claimed, claim):
+    """The claim to run the turn on, made again on the pick when it is off it.
+
+    The check before the claim cannot see a hard Stop's respawn that registers
+    the old backend after it ran, so the claimed session is judged again under
+    the lease. A mismatch is reset and claimed again, as a stale hook
+    projection is. With sub-agents attached the parent still moves: the reset
+    hands the runtime they run on off to drain (``keep_children``) rather than
+    killing it, so a parent is never held on a backend (a full seat) by its
+    children.
+    """
+    if cfg is None or not _off_backend_pick(state, slot, cfg, claimed[0]):
+        return claimed
+    key = effective_session_key(slot)
+    keep_children = await subagents_attached_async(state, slot, key, "reclaim_off_backend_pick")
+    logger.info("Slot %s claimed a session off its backend pick; reclaiming it", slot.key)
+    slot.forget_session_model_state()
+    if keep_children:
+        moved = await state.sessions.reset(key, keep_children=True)
+        if moved and slot._pending_reset_history_key == key:
+            # The queued reset this move satisfies would otherwise recycle the
+            # new session once the children finish.
+            slot._pending_reset_history_key = None
+    else:
+        await state.sessions.reset(key)
+    claimed = await claim()
+    adopt = getattr(state.sessions, "adopt_turn", None)
+    if callable(adopt):
+        adopt(key)
+    return claimed
 
 
 async def _inherited_default_model(

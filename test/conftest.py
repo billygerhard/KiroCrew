@@ -379,6 +379,7 @@ from conftest_resets import (  # noqa: E402,F401 -- bound for pytest and importe
 
 # Per-test resets of process-global kiro_crew.acp state.
 from conftest_resets_acp import (  # noqa: E402,F401 -- bound for pytest and importers
+    _fresh_batch_guard_scan_budget,
     _isolate_kas_approve_for_me,
     _isolate_kas_model_catalog_recording,
     _reset_kas_agent_config_error_reports,

@@ -4,7 +4,7 @@ import { useGuidePredicate } from '../guide/guidePredicates'
 import { markComposerResize } from '../utils/composerResize'
 import { ArrowUp, Loader2, RotateCw, Sparkles, Target, CheckCircle, Lock, FolderOpen, ClipboardList, Terminal, Clock, X } from 'lucide-react'
 import SketchDialog from './SketchDialog'
-import BackendSelector from './BackendSelector'
+import { ComposerBackendRegion } from './BackendSelector'
 import QuoteCard from '../pages/chat/QuoteCard'
 import CopyBranchButton from './CopyBranchButton'
 import ProjectAwsProfileStatus from './ProjectAwsProfile'
@@ -203,14 +203,9 @@ function ChatInput({
   agentLabel,
   agentIsInheritedDefault,
   agentMemory,
-  modelIsInheritedDefault,
-  modelIsAutoChosen,
-  modelIsJevRouted,
+  modelIsInheritedDefault, modelIsAutoChosen, modelIsJevRouted,
   harnessBackend,
-  agentSource,
-  onSelectBackend,
-  backendValue,
-  backendDisabled,
+  agentSource, onSelectBackend, backendValue, backendDisabled,
   modelName,
   onAgentClick,
   agentBadge,
@@ -1873,8 +1868,7 @@ function ChatInput({
         !composerCollapsed &&
         (onProjectClick ||
           (sessionOnPeer && !!projectProp) ||
-          (onModelClick && modelName) ||
-          !!onSelectBackend ||
+          (onModelClick && modelName) || !!onSelectBackend ||
           // An app-contributed chip is reason enough to draw the shelf. Without
           // this the chip is silently invisible whenever no other pill happens
           // to be present — the control is declared, mounted and unreachable.
@@ -1992,14 +1986,7 @@ function ChatInput({
           {contextPct != null && (
             <ContextUsageControl contextPct={contextPct} contextUnknown={contextUnknown} contextUsedTokens={contextUsedTokens} contextWindowTokens={contextWindowTokens} derivePctFromUsed={derivePctFromUsed} showContextPct={showContextPct} showContextTokens={showContextTokens} shelfCompact={shelfCompact} modelName={modelName} cacheSlot={sessionOnPeer ? null : activeSlot} ctxPopoverOpen={ctxPopoverOpen} setCtxPopoverOpen={setCtxPopoverOpen} autoCompactThreshold={autoCompactThreshold} />
           )}
-          {onSelectBackend && (
-            /* Its own separated region, so the chip group beside it stays within
-               `max-two-buttons-per-row`. Locked while a turn runs: a backend is
-               picked between turns. */
-            <div className="flex items-center shrink-0 pr-2 mr-1 border-r border-border">
-              <BackendSelector value={backendValue ?? null} onSelect={onSelectBackend} disabled={backendDisabled} triggerTestId="chat-input-backend-chip" />
-            </div>
-          )}
+          {onSelectBackend && <ComposerBackendRegion value={backendValue} onSelect={onSelectBackend} disabled={backendDisabled} />}
           {onModelClick && modelName && (
             <ModelChip modelName={modelName} harnessBackend={harnessBackend} modelIsJevRouted={modelIsJevRouted} modelIsInheritedDefault={modelIsInheritedDefault} modelIsAutoChosen={modelIsAutoChosen} reasoningEffort={reasoningEffort} effortIsDefault={effortIsDefault} effortNotOffered={effortNotOffered} hasEffort={hasEffort} isRunning={isRunning} shelfTiny={shelfTiny} composerControl={composerControl} modelChipPressedFromComposerRef={modelChipPressedFromComposerRef} onModelClick={onModelClick} />
           )}

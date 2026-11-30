@@ -161,10 +161,8 @@ CHANNEL_AGENT_BLOCKED_TOOLS: tuple[str, ...] = (
     "session_retry",
     # Continuing a thread spends the target's model and tools the same way.
     "session_continue",
-    # Changing a session's model decides what the user's next turn there runs
-    # on and spends; same containment reason as stop.
+    # A session's model and backend decide what its next turn runs on and spends; same as stop.
     "session_set_model",
-    # Same containment reason for the backend the next turn starts on.
     "session_set_backend",
     # Recoloring a session acts on a session the channel agent would name from
     # thread text other people wrote; same containment reason as stop.

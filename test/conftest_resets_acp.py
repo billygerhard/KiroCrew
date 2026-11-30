@@ -132,3 +132,16 @@ def _reset_kas_parent_notes():
         yield
     finally:
         clear()
+
+
+@per_test_guard
+def _fresh_batch_guard_scan_budget():
+    """Give every test a full batch-guard scan budget (``batch_guard._scan_spent``).
+
+    The budget is one module global per one-second window, so the scans of the
+    tests before spent it, and a later test's scan in the same second read nothing.
+    """
+    guard = sys.modules.get("kiro_crew.acp.batch_guard")
+    if guard is not None and hasattr(guard, "_scan_spent"):
+        guard._scan_spent[:] = [0.0, 0.0]
+    yield

@@ -177,3 +177,16 @@ function listStyle(trigger: HTMLElement | null): CSSProperties {
   }
   return { width, left, bottom: vh - r.top + 4, maxHeight: Math.min(LIST_MAX_H, above) }
 }
+
+/**
+ * The backend chip as the composer shelf mounts it: its own separated region, so
+ * the chip group beside it stays within `max-two-buttons-per-row`. Locked while a
+ * turn runs: a backend is picked between turns.
+ */
+export function ComposerBackendRegion({ value, onSelect, disabled }: { value?: string | null, onSelect: (id: string) => void, disabled?: boolean }) {
+  return (
+    <div className="flex items-center shrink-0 pr-2 mr-1 border-r border-border">
+      <BackendSelector value={value ?? null} onSelect={onSelect} disabled={disabled} triggerTestId="chat-input-backend-chip" />
+    </div>
+  )
+}
