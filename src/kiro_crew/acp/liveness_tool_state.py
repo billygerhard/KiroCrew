@@ -34,6 +34,7 @@ from kiro_crew.acp.liveness_evidence import (
 )
 from kiro_crew.acp.liveness_interactive import INTERACTIVE_NONE
 from kiro_crew.acp_backends import ACP_BACKEND_CLAUDE, ACP_BACKEND_OPENCODE, ACP_BACKEND_PI
+from kiro_crew.agent_sdk.capability_inheritance import capability_source
 from kiro_crew.constants import WAIT_TOOL_MAX_SECS
 from kiro_crew.session_directive import CORE_MCP_SERVER
 
@@ -196,7 +197,7 @@ class ToolCallState:
                 else ""
             )
             return (CORE_MCP_SERVER, named) if ToolCallState._is_core_tool_name(named) else ("", "")
-        if backend == ACP_BACKEND_CLAUDE and not server:
+        if capability_source(backend or "") == ACP_BACKEND_CLAUDE and not server:
             stamp = getattr(event, "claude_mcp_tool_name", "")
             named = (
                 claude_fused_mcp_tool(stamp, CORE_MCP_SERVER, servers)
