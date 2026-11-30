@@ -80,6 +80,7 @@ from kiro_crew.agent_sdk.backends import (
     ACP_BACKENDS_CREW_ENFORCES_SPEC_TOOLS_SETTINGS,
     ACP_BACKENDS_DIRECT_CLIENT_CHILD_CALLS_MARKED,
     ACP_BACKENDS_PERMISSION_KIND_FROM_TOOL_CALL,
+    answers_permission_once,
     permission_value_for,
     session_config_drift_issue,
 )
@@ -489,9 +490,15 @@ def answered_once(backend: str | None) -> bool:
     asks. codex's writes an exec-policy ``allow`` rule to ``$CODEX_HOME/rules``
     (``accept_execpolicy_amendment``), or an ``approve`` mode for an MCP tool to its
     ``config.toml``, so a later call that rule covers runs in every session with no
-    request, past the floors and the denied commands.
+    request, past the floors and the denied commands. A NATIVE_ASK harness stops asking
+    about later calls once answered allow-always, and its asking is their only route to
+    Crew's gate (:func:`answers_permission_once`).
     """
-    return backend in (ACP_BACKEND_OPENCODE, ACP_BACKEND_GOOSE, ACP_BACKEND_CODEX)
+    return backend in (
+        ACP_BACKEND_OPENCODE,
+        ACP_BACKEND_GOOSE,
+        ACP_BACKEND_CODEX,
+    ) or answers_permission_once(backend or "")
 
 
 def once_for_always(resolved_id: str, offered: dict[str, str]) -> str:

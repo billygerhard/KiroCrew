@@ -80,19 +80,19 @@ class DescriptorHarness(MembershipHarness):
     # ── Seam 1: spawn ──
 
     async def resolve_spawn(self, ctx: SpawnContext) -> SpawnPlan:
-        """Render the descriptor's argv, plus the mask an enforced descriptor needs.
+        """Render the descriptor's argv, plus the mask a masked descriptor needs.
 
         The executable is resolved once, to an absolute path, and that path is what
         ``{executable}`` renders to -- so the file found is the file that execs, not
         a PATH name re-resolved at exec. A bare name that does not resolve aborts
         the spawn with a message naming the directories searched.
 
-        For a ``session_config``-routed descriptor the credential mask is resolved
-        here and a refusal aborts the spawn: such a host's privileged tools ask over
-        the session config option, so ACP cannot make it ask about a passive read
-        and the OS-boundary mask is the compensating control. The mask helper
-        re-checks ``tool_gate.is_enforced`` itself, so an ``agent_spec`` descriptor
-        gets an empty mask with no identity test here.
+        For a ``session_config`` or ``native_ask`` descriptor the credential mask is
+        resolved here and a refusal aborts the spawn: neither host asks about every
+        passive read (a ``native_ask`` one also approves some calls itself), so the
+        OS-boundary mask is the compensating control. The mask helper re-checks
+        ``tool_gate.masks_credentials`` itself, so an ``agent_spec`` descriptor gets
+        an empty mask with no identity test here.
         """
         from kiro_crew.acp.harness import descriptor_exec
         from kiro_crew.acp.harness.codex import resolve_spawn_masks

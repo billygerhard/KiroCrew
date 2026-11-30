@@ -26,6 +26,7 @@ from kiro_crew.acp.harness import operator_descriptor, register_operator_harness
 from kiro_crew.acp.harness.descriptor import (
     MCP_DELIVERY_SESSION_ARRAY,
     ROUTING_AGENT_SPEC,
+    ROUTING_NATIVE_ASK,
     ROUTING_SESSION_CONFIG,
     HarnessDescriptor,
     load_operator_descriptors,
@@ -55,6 +56,8 @@ def _routing_enum_for(descriptor: HarnessDescriptor) -> Optional[Routing]:
         return Routing.AGENT_SPEC
     if descriptor.routing == ROUTING_SESSION_CONFIG:
         return Routing.SESSION_CONFIG
+    if descriptor.routing == ROUTING_NATIVE_ASK:
+        return Routing.NATIVE_ASK
     return None
 
 
