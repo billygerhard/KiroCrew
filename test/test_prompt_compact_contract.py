@@ -94,18 +94,21 @@ def test_each_prompt_keeps_its_own_output_and_host_boundaries(name: str) -> None
     rules = _section(text, "## Rules")
     _require(
         rules,
-        r"Push a feature branch by naming it explicitly",
-        # A protected-branch push is asked, not refused: once the user says yes
-        # the agent runs it, so the gate's approval card can confirm it.
-        r"protected branch \(such as main or mainline\) needs the user's yes",
-        r"ask first, and once they say yes, run the exact command",
+        r"Publish a feature branch with the `publish_branch` tool",
+        # The tool refuses a protected name. Asking the user does not publish it,
+        # and a shell push is the wrong path because some titles hide the target.
+        r"shell `git push` is the wrong path",
+        r"destination unverifiable",
+        r"protected branch \(main, mainline, or master\) stays refused",
+        r"ask the user",
         r"never rewrite a command to dodge the gate",
         r"Do NOT read credential files directly",
         r"Do NOT run destructive AWS operations",
         r"ALWAYS bind to (?:localhost/)?127\.0\.0\.1.*explicit bind address",
         r"never rely on defaults",
     )
-    for command in ("git push origin <feature-branch>", "--bind 127.0.0.1 --directory PATH"):
+    assert "`publish_branch`" in rules
+    for command in ("--bind 127.0.0.1 --directory PATH",):
         assert command in rules
 
 

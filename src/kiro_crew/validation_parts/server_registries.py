@@ -76,6 +76,7 @@ from kiro_crew.validation_parts.core_turn_schemas import (
     CHAT_RENAME_SCHEMA,
     CHAT_TAG_SCHEMA,
     DELETE_MESSAGE_SCHEMA,
+    GIT_PUSH_SCHEMA,
     NOTHING_TO_DO_SCHEMA,
     REQUEST_SERVER_SCHEMA,
     RESET_CONVERSATION_SCHEMA,
@@ -216,6 +217,7 @@ MCP_CORE_SCHEMAS: dict[str, ToolSchema] = {
     # string). A tool absent from this registry has its args passed through raw,
     # and its internal ValidationError propagates out of the stdio loop, killing
     # the whole kirocrew-core server for the session.
+    "publish_branch": GIT_PUSH_SCHEMA,
     "workflow_author": WORKFLOW_AUTHOR_SCHEMA,
     "workflow_run": WORKFLOW_RUN_SCHEMA,
     "workflow_status": WORKFLOW_RUN_ID_SCHEMA,

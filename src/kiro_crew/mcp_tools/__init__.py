@@ -6,8 +6,9 @@ leaf at import time: ``mcp_core`` reads ``_limits`` from here at module
 level, and an eager import of the domain modules would close that loop.
 
 Adding a tool means adding its descriptor to the domain module's
-``schemas()`` and its handler to that module's ``HANDLERS``; nothing here needs
-to change. A domain whose tools belong to something that can be switched off
+``schemas()`` and its handler to that module's ``HANDLERS``. A new domain is
+one name in ``DOMAIN_MODULES``; a tool in an existing domain changes nothing
+here. A domain whose tools belong to something that can be switched off
 declares ALL of them in ``schemas()`` -- the half ``test_mcp_tool_registry``
 holds against ``HANDLERS`` -- and narrows what the full ``tools/list`` emits with
 an ``advertised()`` function; ``app_tools`` is the one domain that does. The
@@ -48,6 +49,7 @@ DOMAIN_MODULES: tuple[str, ...] = (
     "resources",
     "aws_access",
     "app_store",
+    "git_publish",
     # Last: the tools installed apps declare. A core name always wins over an app's.
     "app_tools",
 )

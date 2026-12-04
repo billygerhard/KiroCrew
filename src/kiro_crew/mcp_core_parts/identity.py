@@ -301,6 +301,7 @@ REFLEXIVE_TOOL_MODULES: frozenset[str] = frozenset(
         "mcp_tools/aws_access.py",
         "mcp_tools/code_channels.py",
         "mcp_tools/control.py",
+        "mcp_tools/git_publish.py",
         "mcp_tools/control_parts/mcp_wait.py",
         "mcp_tools/control_parts/monitor.py",
         "mcp_tools/learn.py",

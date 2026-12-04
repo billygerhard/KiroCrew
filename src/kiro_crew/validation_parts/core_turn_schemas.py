@@ -1,6 +1,6 @@
 """``kirocrew-core`` tool schemas a turn uses on its own conversation and workspace.
 
-Message edits, the skill catalog, the App Store search, ``kiro_cli_logs``, ``set_project``,
+Message edits, the skill catalog, the App Store search, ``kiro_cli_logs``, ``publish_branch``, ``set_project``,
 ``reset_conversation``, ``chat_tag``, ``chat_rename``, ``suggest_followup`` with its git branch
 grammar, ``nothing_to_do`` and the ``workflow_*`` tools.
 
@@ -240,6 +240,30 @@ CHAT_RENAME_SCHEMA = ToolSchema(
 # reaches the endpoint. Anchored with \Z (not $) so a trailing newline cannot
 # slip through. The endpoint re-validates; this is the first of two gates.
 FOLLOWUP_BRANCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*(?:/[A-Za-z0-9][A-Za-z0-9._-]*)*\Z")
+
+# publish_branch publishes one branch. The remote is a name, never a URL: the pattern
+# admits no slash and no colon. The branch reuses the follow-up ref grammar;
+# ``is_valid_followup_branch`` and the publish floor (protected names, refspecs,
+# wildcards) run in the handler, because this pattern alone still matches HEAD
+# and refs/heads/main. ``-u`` and ``--force-with-lease`` are the only flags, and
+# both default off. A false default is applied when the field is omitted
+# (``False is not None``).
+GIT_PUSH_SCHEMA = ToolSchema(
+    tool_name="publish_branch",
+    fields=[
+        FieldSpec("repo", str, required=True, max_len=4096, pattern=_ABSOLUTE_PATH_RE),
+        FieldSpec(
+            "remote",
+            str,
+            max_len=128,
+            pattern=re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z"),
+            default="origin",
+        ),
+        FieldSpec("branch", str, required=True, max_len=1024, pattern=FOLLOWUP_BRANCH_RE),
+        FieldSpec("set_upstream", bool, default=False),
+        FieldSpec("force_with_lease", bool, default=False),
+    ],
+)
 
 # The regex above is a character grammar, so four ref shapes still slip through
 # it: ``foo..bar``, a component ending in ``.``, a component ending in ``.lock``,

@@ -3896,6 +3896,13 @@ answers `tools/list` from):
   its own permission gate recorded a person's approval for that very call, so
   a pre-approved call is refused. Local sessions only. Contract:
   [rfc-aws-owner-granted-access](../request-for-change/rfc-aws-owner-granted-access.md) §8)
+- **Branch publish:** `publish_branch` (strict session identity, local sessions
+  only). One named branch of one local worktree, to one named remote. The
+  handler runs the same publish floor the shell gate uses, then a fixed argv
+  with inherited env and a closed stdin. `-u` and `--force-with-lease` are the
+  only optional flags. A protected branch stays refused. This is the sanctioned
+  publish: a shell publish is the wrong path, because some backends' tool
+  titles make the destination unverifiable.
 - **Sessions and history:** `list_sessions`, `get_chat_session`,
   `search_chat_history`
 - **App Store:** `app_store_search` searches the store's listing for keywords

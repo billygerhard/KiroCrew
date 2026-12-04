@@ -20,6 +20,7 @@
     "skill_fetch": "Fetch skill",
     "app_store_search": "Search App Store",
     "kiro_cli_logs": "Read kiro-cli logs",
+    "publish_branch": "Push a branch",
     "task_run": "Start task",
     "wait": "Wait",
     "mcp_server_wait": "Wait for MCP server",

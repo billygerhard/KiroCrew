@@ -282,6 +282,7 @@ LOCAL_ONLY_CORE_TOOLS: frozenset[str] = frozenset(
         "workflow_run",
         "workflow_rerun_subtree",
         "aws_access",  # hands out this machine's AWS setup to a session running here
+        "publish_branch",  # publishes a branch of a repo on this machine
     }
 )
 #: Whole servers that act on the gateway machine: computer use drives its desktop,

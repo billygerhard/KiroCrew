@@ -22,6 +22,7 @@ from kiro_crew.validation import MCP_CORE_SCHEMAS
 # Each entry: (tool_name, args_that_should_fail_validation). A required arg is
 # omitted, which must fail validation rather than crash.
 _PREVIOUSLY_UNGATED = [
+    ("publish_branch", {}),
     ("workflow_author", {}),
     ("workflow_run", {}),
     ("workflow_status", {}),

@@ -277,6 +277,7 @@ if TYPE_CHECKING:  # every owner-defined name in _EXPORTS, for type checkers and
         CHAT_TAG_SCHEMA,
         DELETE_MESSAGE_SCHEMA,
         FOLLOWUP_BRANCH_RE,
+        GIT_PUSH_SCHEMA,
         KIRO_CLI_LOGS_SCHEMA,
         MAX_FOLLOWUP_BRANCH,
         MAX_FOLLOWUP_DESCRIPTION,

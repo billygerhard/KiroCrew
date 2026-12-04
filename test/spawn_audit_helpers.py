@@ -1623,5 +1623,18 @@ BENIGN_PACKAGE_SPAWNS: frozenset[str] = frozenset(
         # Fixed argv + trusted-directory binary + read-only output ⇒ benign, not
         # routed.
         "voice_reply.py::list_system_voices",
+        # publish_branch, the sanctioned publish. The program is the fixed name ``git``
+        # and the argv is a closed form: ``-C <absolute repo>`` then either
+        # ``rev-parse --is-inside-work-tree`` or ``push`` with only ``-u`` and
+        # ``--force-with-lease`` (both no-value flags the publish floor already
+        # models), a remote name, and one branch. No shell, no URL remote, no
+        # refspec, no unmodelled flag. The repo has passed the sensitive-path
+        # check, and the branch has passed the publish floor, which refuses a
+        # protected name before this spawn. Env is inherited on purpose:
+        # SSH_AUTH_SOCK and GIT_SSH have to survive, and the sandbox chokepoint
+        # scrubs them, which would make the sanctioned push unable to
+        # authenticate. stdin is DEVNULL so a missing credential fails instead
+        # of prompting. The caller chooses those three tokens and nothing else.
+        "mcp_tools/git_publish.py::_git",
     }
 )
