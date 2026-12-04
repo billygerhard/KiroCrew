@@ -260,8 +260,11 @@ FORBIDDEN_BEFORE_THE_LIST = (
 #: ``computer_use.types_cursor_motion`` (``types`` sat at the line-cap target) and re-exports
 #: them; the module count rose by those two files, which import nothing of the package, and
 #: nothing new loads.
+#: Raised by 1 for ``mcp-core`` (534 to 535): the git publish tool's declaration lives in
+#: its own ``kiro_crew.mcp_tools.catalog.git_publish``, which the core listing loads from
+#: ``mcp_tools.DOMAIN_MODULES`` like every other domain.
 PACKAGE_MODULE_CEILING = {
-    "mcp-core": 534,
+    "mcp-core": 535,
     "mcp-cron": 389,
     "mcp-guide": 383,
     "mcp-mate": 387,
