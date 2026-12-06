@@ -293,6 +293,7 @@ async def _turn_dispatch_gates(turn: _ChatTurn) -> _Flow | None:
     _span_base_len = turn._span_base_len
     _span_probe = turn._span_probe
     _steer_possibly_delivered = turn._steer_possibly_delivered
+    _continue_note = turn._continue_note
     _stop_reason = turn._stop_reason
     _synthetic_recovery_turn = turn._synthetic_recovery_turn
     _slash_withholds_mirror = turn._slash_withholds_mirror
@@ -386,6 +387,11 @@ async def _turn_dispatch_gates(turn: _ChatTurn) -> _Flow | None:
         # Model input only: dispatch, the mirror legs and the row read the
         # user's own text.
         full_message = STEER_POSSIBLY_DELIVERED_NOTE + full_message
+        turn.full_message = full_message
+    if _continue_note and not is_slash:
+        # Model input only: the row and every recovery-text check read the
+        # fixed Continue body (CONTINUE_NOTE_META).
+        full_message = f"{full_message}\n\n{_continue_note}"
         turn.full_message = full_message
 
     # Checklist resync. The pill's snapshot outlives the native conversation

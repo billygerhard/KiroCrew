@@ -623,6 +623,15 @@ STEER_POSSIBLY_DELIVERED_NOTE = (
     "delivered: check what was already done, and do not act on it a second "
     "time.]\n\n"
 )
+#: Queue-entry meta key: the owner's note for one Continue (``POST
+#: /api/chat/slots/{slot}/continue`` with ``{"note": ...}``), such as a seat
+#: failover saying which backend ran out and what to do first. The drain pops it
+#: and only the turn's model input gets it, after the continuation body: the row
+#: keeps the fixed body, so every text-membership check on the recovery
+#: messages (``_SYNTHETIC_RECOVERY_MSGS``) still recognizes the turn.
+CONTINUE_NOTE_META = "continue_note"
+#: The longest note Continue accepts; a longer one is refused, never cut.
+CONTINUE_NOTE_MAX = 4000
 
 
 #: Queue-entry meta key: the session's own human typed this into the composer

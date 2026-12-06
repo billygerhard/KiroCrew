@@ -81,6 +81,7 @@ class _ChatTurn:
     _synthetic_recovery_turn: "bool"
     _replays_completion: "bool"
     _steer_possibly_delivered: "bool"
+    _continue_note: "str"
     _responsive_human: "bool"
     _responsive_protected: "bool"
     _directive_user_origin: "bool"
@@ -410,6 +411,7 @@ class _ChatTurn:
         _synthetic_recovery_turn: "bool",
         _replays_completion: "bool",
         _steer_possibly_delivered: "bool",
+        _continue_note: "str" = "",
         _responsive_human: "bool",
         _responsive_protected: "bool",
         _directive_user_origin: "bool",
@@ -450,6 +452,7 @@ class _ChatTurn:
         self._synthetic_recovery_turn = _synthetic_recovery_turn
         self._replays_completion = _replays_completion
         self._steer_possibly_delivered = _steer_possibly_delivered
+        self._continue_note = _continue_note
         self._responsive_human = _responsive_human
         self._responsive_protected = _responsive_protected
         self._directive_user_origin = _directive_user_origin

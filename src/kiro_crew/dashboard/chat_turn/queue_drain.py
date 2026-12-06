@@ -29,6 +29,7 @@ from kiro_crew.dashboard.chat_title import RESTORED_TURN_META_KEY
 from kiro_crew.dashboard.chat_utils import (
     AUTOMATION_NOTICE_KIND,
     COMPOSER_SEND_META,
+    CONTINUE_NOTE_META,
     MCP_APP_MESSAGE_KIND,
     STEER_POSSIBLY_DELIVERED_META,
     SUBAGENT_DELIVERY_KINDS,
@@ -1345,6 +1346,10 @@ async def _start_next_queued_turn(
             _drained_meta["relay"] = _row_relay
     # Model input only: the row keeps the user's text as typed.
     _possibly_delivered_steer = bool(_drained_meta.pop(STEER_POSSIBLY_DELIVERED_META, False))
+    # Model input only, like the steer note: the row keeps the fixed Continue body.
+    _continue_note = _drained_meta.pop(CONTINUE_NOTE_META, "")
+    if not (is_recovery and len(consumed) == 1 and isinstance(_continue_note, str)):
+        _continue_note = ""
     # Queue plumbing for the sub-agent hold only; says nothing about the row.
     _drained_meta.pop(COMPOSER_SEND_META, None)
     # Queue plumbing too: the row says it as `meta.nudge`, the key the chip reads.
@@ -1634,6 +1639,8 @@ async def _start_next_queued_turn(
             _run_kwargs["_recovered_wake"] = consumed[0][_RECOVERED_WAKE_KEY]
     if _possibly_delivered_steer:
         _run_kwargs["_steer_possibly_delivered"] = True
+    if _continue_note:
+        _run_kwargs["_continue_note"] = _continue_note
     # A re-routed automation refusal carries the originating wake's provenance
     # on its (non-durable, live-only) entry meta, so the successor turn it opens
     # inherits `_directive_self_wake` / `_directive_loop_id`. Without it, a
