@@ -847,6 +847,80 @@ async def test_a_failing_audit_write_does_not_strand_the_queued_continue():
     started.assert_awaited_once()
 
 
+class TestContinueNote:
+    """``{"note": ...}`` rides on the queued entry for the model input; the entry's
+    text stays the fixed body every recovery-text check recognizes."""
+
+    @pytest.mark.asyncio
+    async def test_the_note_rides_on_the_entry_and_the_body_is_unchanged(self, _patched):
+        from kiro_crew.dashboard.chat_utils import (
+            CONTINUE_NOTE_META,
+            _MANUAL_CONTINUE_MSG,
+        )
+
+        slot = _ChatSlot("s")
+        slot.append("user", "hi", "msg msg-u")
+        slot.append("assistant", "done", "msg msg-a")
+        state = _mock_state(slot)
+        async with TestClient(TestServer(_make_app(state))) as client:
+            resp = await client.post(
+                "/api/chat/slots/s/continue", json={"note": "  seat 2 ran out  "}
+            )
+            assert resp.status == 200, await resp.text()
+        (entry,) = list(slot._queue)
+        assert entry["content"] == _MANUAL_CONTINUE_MSG
+        assert entry["meta"][CONTINUE_NOTE_META] == "seat 2 ran out"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("body", [None, {}, {"note": ""}])
+    async def test_no_note_adds_no_meta(self, _patched, body):
+        from kiro_crew.dashboard.chat_utils import CONTINUE_NOTE_META
+
+        slot = _ChatSlot("s")
+        slot.append("user", "hi", "msg msg-u")
+        state = _mock_state(slot)
+        async with TestClient(TestServer(_make_app(state))) as client:
+            resp = await client.post("/api/chat/slots/s/continue", json=body)
+            assert resp.status == 200, await resp.text()
+        (entry,) = list(slot._queue)
+        assert CONTINUE_NOTE_META not in (entry.get("meta") or {})
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("body", "code"),
+        [({"note": 5}, "invalid_note"), ({"note": "x" * 4001}, "note_too_long")],
+    )
+    async def test_a_bad_note_is_refused_and_queues_nothing(self, _patched, body, code):
+        slot = _ChatSlot("s")
+        slot.append("user", "hi", "msg msg-u")
+        state = _mock_state(slot)
+        async with TestClient(TestServer(_make_app(state))) as client:
+            resp = await client.post("/api/chat/slots/s/continue", json=body)
+            assert resp.status == 400
+            assert (await resp.json())["code"] == code
+        assert not slot._queue
+
+    @pytest.mark.asyncio
+    async def test_an_app_token_may_not_add_a_note(self, _patched):
+        slot = _ChatSlot("s")
+        slot.append("user", "hi", "msg msg-u")
+        slot._app = "my-app"
+        state = _mock_state(slot)
+        app = _make_app(state)
+
+        @web.middleware
+        async def _as_app(request, handler):
+            request["app"] = "my-app"
+            return await handler(request)
+
+        app.middlewares.append(_as_app)
+        async with TestClient(TestServer(app)) as client:
+            resp = await client.post("/api/chat/slots/s/continue", json={"note": "do X"})
+            assert resp.status == 403
+            assert (await resp.json())["code"] == "note_not_allowed"
+        assert not slot._queue
+
+
 class TestContinueOfACardTurn:
     """Resume and Continue re-run "the user's most recent request". When that request is a
     Dashboard card's, the continuation is a card turn: the queued entry carries the mark

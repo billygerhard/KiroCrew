@@ -194,6 +194,27 @@ class TestAcpProcessDiedRecoveryRequeue:
         assert sent[0].rstrip().endswith("also tag it")
 
     @pytest.mark.asyncio
+    async def test_a_continue_note_follows_the_body_in_the_model_input_only(
+        self, tmp_path: Path
+    ) -> None:
+        """The owner's Continue note reaches the model after the body; the row keeps
+        the body alone."""
+        state, slot, client, _run_chat = self._make_state_and_slot(tmp_path)
+        sent: list[str] = []
+
+        async def _capture(msg):
+            sent.append(msg)
+            return
+            yield  # noqa: E501
+
+        client.stream = _capture
+        await _run_chat(state, slot, "carry on", _continue_note="[Seat failover] seat 2 ran out")
+
+        assert sent, "the turn must reach the model"
+        assert sent[0].rstrip().endswith("carry on\n\n[Seat failover] seat 2 ran out")
+        assert not any("[Seat failover]" in (m.get("content") or "") for m in slot.messages)
+
+    @pytest.mark.asyncio
     async def test_budget_exhaustion_shows_stuck(self, tmp_path: Path) -> None:
         """4th pipe death → 'Session stuck' shown, no re-queue."""
         from kiro_crew.acp.client import AcpProcessDied

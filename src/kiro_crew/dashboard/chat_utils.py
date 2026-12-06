@@ -764,6 +764,8 @@ if TYPE_CHECKING:  # every owner-defined name in _EXPORTS, for type checkers and
         CARRIED_USER_SEGMENT_META_KEY,
         COMPOSER_SEND_META,
         CONTEXT_OVERFLOW_KIND,
+        CONTINUE_NOTE_MAX,
+        CONTINUE_NOTE_META,
         CRON_NOTIFICATION_KIND,
         DRAINS_ALONE_META,
         EMPTY_TURN_NOTICE_KIND,

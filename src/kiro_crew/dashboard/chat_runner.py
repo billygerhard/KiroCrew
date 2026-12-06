@@ -1104,6 +1104,9 @@ async def _run_chat(
     # (``STEER_POSSIBLY_DELIVERED_META``): the model input, and only it, is led
     # by ``STEER_POSSIBLY_DELIVERED_NOTE``.
     _steer_possibly_delivered: bool = False,
+    # The drained Continue carried the owner's note (``CONTINUE_NOTE_META``): the
+    # model input, and only it, gets the note after the continuation body.
+    _continue_note: str = "",
     _responsive_human: bool = False,
     _responsive_protected: bool = False,
     _directive_user_origin: bool = False,
@@ -1260,6 +1263,7 @@ async def _run_chat(
         _replays_completion=_replays_completion,
         _recovery_sender=_recovery_sender,
         _steer_possibly_delivered=_steer_possibly_delivered,
+        _continue_note=_continue_note,
         _responsive_human=_responsive_human,
         _responsive_protected=_responsive_protected,
         _directive_user_origin=_directive_user_origin and not _app_wrote,
