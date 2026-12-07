@@ -1,6 +1,7 @@
 ---
 title: A crew member can't use the shared memory store, so every specialist agent starts with no preferences or lessons
 labels: enhancement
+issue: https://github.com/kirodotdev/KiroCrew/issues/48900
 fork-evidence: billygerhard/KiroCrew kc-live b01c155dfc, measured 2026-12-03 (evidence only; leave it out of the filed body)
 ---
 

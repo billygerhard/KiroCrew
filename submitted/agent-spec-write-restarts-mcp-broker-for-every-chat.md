@@ -1,6 +1,7 @@
 ---
 title: Writing a new agent spec restarts the shared MCP broker and cuts every open chat's tool calls mid-flight
 labels: bug
+issue: https://github.com/kirodotdev/KiroCrew/issues/48898
 fork-evidence: billygerhard/KiroCrew kc-live b01c155dfc, gateway logs 2026-12-02 22:55 EST (evidence only; leave it out of the filed body)
 ---
 

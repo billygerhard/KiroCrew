@@ -1,6 +1,7 @@
 ---
 title: Agent spec rebuilds happen silently; nothing tells the user an agent changed or a copied spec went stale
 labels: enhancement
+issue: https://github.com/kirodotdev/KiroCrew/issues/48899
 fork-evidence: billygerhard/KiroCrew kc-live b01c155dfc, 2026-12-03 (evidence only; leave it out of the filed body)
 ---
 
