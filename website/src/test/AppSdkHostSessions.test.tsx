@@ -26,7 +26,12 @@ import type { RootState } from '../store'
 import { createTestStore } from './helpers'
 
 /** The declaration the API reference documents for every member. */
-const DOCUMENTED = ['/api/chat/slots', '=/api/config/default-agent', '=/api/chat', '/api/approvals', '=/api/dashboard/config']
+const DOCUMENTED = ['/api/chat/slots', '=/api/config/default-agent', '=/api/chat', '/api/approvals', '=/api/dashboard/config', '/api/sessions']
+
+/** Closed sessions the transcript lookup knows, by history key. */
+const META: Record<string, { key: string; title: string }> = {
+  'dashboard_chat-closed': { key: 'dashboard_chat-closed', title: 'Release checklist' },
+}
 
 const SLOTS = [
   { key: 'chat-old', title: 'Older work', messages: 3, running: false, last_ts: '2026-11-01T10:00:00Z', agent: '', last_message: 'done', needs_full_chat: 'yes' },
@@ -65,6 +70,13 @@ beforeEach(() => {
     if (url.pathname === '/api/dashboard/config') return json({ default_memory_mode: 'standard' })
     if (url.pathname === '/api/chat') return json({ ok: true, dispatched: true })
     if (url.pathname === '/api/chat/slots' && method === 'POST') return json({ key: 'chat-made', title: 'chat-made' })
+    if (url.pathname.startsWith('/api/sessions/') && url.pathname.endsWith('/meta')) {
+      const key = decodeURIComponent(url.pathname.split('/')[3])
+      return META[key] ? json(META[key]) : json({ error: 'not found' }, 404)
+    }
+    if (url.pathname.endsWith('/resume') && method === 'POST') {
+      return json({ ok: true, key: 'chat-closed', mode: 'default', surface: 'default', folder_id: 'folder-9', history_key: 'dashboard_chat-closed', messages: [], has_more: false, total: 0 })
+    }
     if (url.pathname.endsWith('/approve') || url.pathname.startsWith('/api/approvals/')) {
       return new Response(decideBody, { status: decideStatus, headers: { 'Content-Type': 'application/json' } })
     }
@@ -99,11 +111,15 @@ function storeWithSlots(slots: readonly object[] = SLOTS) {
 let appSeq = 0
 
 function external(api: string[], slots: readonly object[] = SLOTS) {
+  return externalWithStore(api, slots).hook
+}
+
+function externalWithStore(api: string[], slots: readonly object[] = SLOTS) {
   const store = storeWithSlots(slots)
   const name = `app-host-sessions-${++appSeq}`
   const wrapper = ({ children }: { children: ReactNode }) => createElement(Provider, { store },
     createElement(AppApiProvider, { appName: name, allowedApiPaths: api, allowedEvents: [] }, children))
-  return renderHook(() => useHostSessions(), { wrapper })
+  return { store, hook: renderHook(() => useHostSessions(), { wrapper }) }
 }
 
 function builtin() {
@@ -123,10 +139,57 @@ describe('an external app with nothing declared', () => {
   it('sees no sessions and sends nothing for any act', async () => {
     const { result } = external([])
     expect(result.current.sessions).toBeNull()
-    expect(result.current.can).toEqual({ sessions: false, send: false, decide: false, create: false })
+    expect(result.current.can).toEqual({ sessions: false, send: false, decide: false, create: false, resume: false })
     await expect(result.current.send('chat-new', 'hi')).rejects.toBeInstanceOf(AppApiPermissionError)
     await expect(result.current.create()).rejects.toBeInstanceOf(AppApiPermissionError)
+    await expect(result.current.resume('chat-closed')).rejects.toBeInstanceOf(AppApiPermissionError)
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('resume, the History pane\'s reopen of a closed session', () => {
+  it('opens it as the person\'s session, with its own title and folder, without leaving the page', async () => {
+    const { store, hook: { result } } = externalWithStore(DOCUMENTED)
+    let outcome: unknown
+    await act(async () => { outcome = await result.current.resume('dashboard:chat-closed') })
+    expect(outcome).toEqual({ outcome: 'opened', key: 'chat-closed', folderId: 'folder-9' })
+    expect(requests.filter((r) => r.path !== '/api/config/default-agent').map((r) => `${r.method} ${r.path}`)).toEqual([
+      'GET /api/sessions/dashboard_chat-closed/meta',
+      'POST /api/chat/slots/dashboard_chat-closed/resume',
+    ])
+    const post = requests.find((r) => r.method === 'POST')!
+    expect(post.body).toMatchObject({ key: 'dashboard_chat-closed', title: 'Release checklist' })
+    expect(post.body).not.toHaveProperty('embed_app')
+    const slot = store.getState().dashboard.slots.find((s) => s.key === 'chat-closed')
+    expect(slot).toMatchObject({ title: 'Release checklist', folder_id: 'folder-9' })
+    for (const r of requests) expect(apiPathAllowed(DOCUMENTED, r.path), r.path).toBe(true)
+  })
+
+  it('takes the history key, the session key or the bare slot alike', async () => {
+    const { result } = external(DOCUMENTED)
+    for (const key of ['dashboard_chat-closed', 'dashboard:chat-closed', 'chat-closed']) {
+      requests = []
+      let outcome: unknown
+      await act(async () => { outcome = await result.current.resume(key) })
+      expect(outcome).toMatchObject({ outcome: 'opened' })
+      expect(requests.find((r) => r.path.startsWith('/api/sessions'))!.path).toBe('/api/sessions/dashboard_chat-closed/meta')
+    }
+  })
+
+  it('reports a session with no transcript left as gone and resumes nothing', async () => {
+    const { result } = external(DOCUMENTED)
+    let outcome: unknown
+    await act(async () => { outcome = await result.current.resume('chat-deleted') })
+    expect(outcome).toMatchObject({ outcome: 'gone' })
+    expect((outcome as { message: string }).message).toContain('dashboard_chat-deleted')
+    expect(requests.some((r) => r.method === 'POST')).toBe(false)
+  })
+
+  it('refuses before sending when the session lookup is not declared', async () => {
+    const { result } = external(['/api/chat/slots', '=/api/config/default-agent'])
+    expect(result.current.can.resume).toBe(false)
+    await expect(result.current.resume('chat-closed')).rejects.toBeInstanceOf(AppApiPermissionError)
+    expect(requests.some((r) => r.path.startsWith('/api/sessions') || r.method === 'POST')).toBe(false)
   })
 })
 
@@ -142,7 +205,7 @@ describe('an external app with the documented declaration', () => {
     })
     expect(sessions[0].pendingApproval).toMatchObject({ sessionKey: 'chat-new', tool: 'shell' })
     expect(sessions[1]).toMatchObject({ title: 'Older work', pendingApproval: null })
-    expect(result.current.can).toEqual({ sessions: true, send: true, decide: true, create: true })
+    expect(result.current.can).toEqual({ sessions: true, send: true, decide: true, create: true, resume: true })
   })
 
   it('marks only a session whose slot says needs_full_chat: true, never a truthy non-boolean', async () => {
@@ -282,7 +345,7 @@ describe('each member is admitted on its own', () => {
   it('a send-only declaration sends and lists nothing', async () => {
     const { result } = external(['=/api/chat'])
     expect(result.current.sessions).toBeNull()
-    expect(result.current.can).toEqual({ sessions: false, send: true, decide: false, create: false })
+    expect(result.current.can).toEqual({ sessions: false, send: true, decide: false, create: false, resume: false })
     await act(async () => { await result.current.send('chat-new', 'hi') })
     expect(requests.map((r) => r.path)).toEqual(['/api/chat'])
   })
@@ -315,7 +378,7 @@ describe('the other identities', () => {
   it('a builtin page gets every member with nothing declared', async () => {
     const { result } = builtin()
     expect(result.current.sessions?.length).toBe(3)
-    expect(result.current.can).toEqual({ sessions: true, send: true, decide: true, create: true })
+    expect(result.current.can).toEqual({ sessions: true, send: true, decide: true, create: true, resume: true })
     await act(async () => { await result.current.send('chat-old', 'hi') })
     expect(requests.some((r) => r.path === '/api/chat')).toBe(true)
   })

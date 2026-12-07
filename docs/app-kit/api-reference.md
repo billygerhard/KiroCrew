@@ -1196,7 +1196,8 @@ another file has been opened. A refresh that leaves exactly one file of a multi-
 
 `useHostSessions()` gives your page the person's own sessions as the dashboard's session
 list holds them, live, and the acts a person takes on one from there: reply or steer it,
-approve or reject the tool it waits on, and start a new session without leaving your page.
+approve or reject the tool it waits on, start a new session, and reopen a closed one as the
+History pane does, all without leaving your page.
 Each session reads as its sidebar row does (title, agent, running, message count, newest
 message, a pending approval). `needsFullChat` is true while the session waits on something
 `ChatEmbed` cannot show or answer: a change card, a guide offer, or a browser sign-in or
@@ -1225,9 +1226,10 @@ if (result.outcome !== 'decided') showNotice(result.message)
 | `send(key, message, { steer })` | `POST /api/chat` | `=/api/chat` |
 | `decide(approval, action)` | `POST /api/chat/slots/<key>/approve` for a session's own request, `POST /api/approvals/<id>/<action>` for a background one | `/api/chat/slots`, `/api/approvals` |
 | `create()` | `POST /api/chat/slots`, and the default memory mode a new session starts with | `/api/chat/slots`, `=/api/dashboard/config` |
+| `resume(key)` | `GET /api/sessions/<history key>/meta`, then `POST /api/chat/slots/<history key>/resume` | `/api/sessions`, `/api/chat/slots` |
 
 Each member checks its own paths. One you have not declared sends nothing: `sessions` is
-`null`, and `send`, `decide` and `create` reject with an `AppApiPermissionError`. `can`
+`null`, and `send`, `decide`, `create` and `resume` reject with an `AppApiPermissionError`. `can`
 says which members you may use, so you can hide a control that would refuse. Declaring
 them is a real grant: your page can then write in the person's sessions in their name,
 and the install prompt says so.
@@ -1249,6 +1251,13 @@ and the install prompt says so.
   `rejectOnly`, so test `rejectOnly === true`.
 - `create` resolves to `{ key }`; the new session is the person's, as **New session** in
   the sidebar makes it, and appears in `sessions` when the list updates.
+- `resume` reopens a closed session as the History pane does: the person's session, with
+  its own title, back in its own folder, and your page stays in front. It takes the history
+  key (`dashboard_<slot>`), the session key (`dashboard:<slot>`) or the bare slot, and
+  resolves to `{ outcome: 'opened', key, folderId }`, `gone` (no transcript is left, with
+  the dashboard's sentence) or `failed` (nothing proves it is gone). Never post a slot's
+  `/resume` through `useAppApi()`: that makes an untitled session the app owns. An older
+  host has no `resume` (test `typeof resume === 'function'`); send the person to History.
 
 Open a session in the chat with `useChatLauncher().openChat({ slotKey })`. Read a
 session's messages, the cron list or the subagent list through `useAppApi()`

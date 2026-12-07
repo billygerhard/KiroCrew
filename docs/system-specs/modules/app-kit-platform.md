@@ -6298,8 +6298,8 @@ Writers: `website/src/app-sdk/ProjectPicker.tsx`, `website/src/app-sdk/index.ts`
 
 `useHostSessions` on `@kirocrew/app-sdk` (`website/src/app-sdk/hostSessions.ts`) hands an
 app page the dashboard's live session list and the acts a person takes on a session from
-it: reply or steer (`send`), decide its pending tool approval (`decide`) and start a new
-session without leaving the page (`create`). It is App Kit seam level 8, shared with §37's
+it: reply or steer (`send`), decide its pending tool approval (`decide`), start a new
+session (`create`) and reopen a closed one (`resume`), without leaving the page. It is App Kit seam level 8, shared with §37's
 directory entries; a host can report 8 before this seam merged, so an app feature-detects
 the export through a namespace import, never the level alone.
 
@@ -6319,7 +6319,12 @@ quick-ask binding), never from transcript rows, and the card and guide broadcast
 hub's ask listener push the slot list when one moves. An MCP elicitation is not in it:
 it already sets `pending_approval`. `send` is chat-core's `sendTurn`
 over the dashboard wire, `decide` is `api.decideApproval` and `create` is
-`api.createChatSlot()`, so a session the app shows reads and behaves as the sidebar's row
+`api.createChatSlot()`, and `resume` is the History pane's open of a closed row
+(`lib/openClosedSession`): `api.sessionMeta(<history key>)` for the title, then the
+dashboard's own `resumeFromHistory` thunk, which files the session back in its folder and
+only activates it in the store, so the app page stays in front. `resume` normalises
+`dashboard:<slot>` and a bare slot to the `dashboard_<slot>` stem and answers `opened`
+(with `key` and `folderId`), `gone` (the lookup's 404) or `failed`. So a session the app shows reads and behaves as the sidebar's row
 does. The scoped transport alone could not: its `POST /api/chat/slots` names the app
 (`embed_app`), which makes a session the app owns rather than the person's, and the live
 list would be a full re-read on every `mc:app:slots`.
@@ -6330,11 +6335,13 @@ decides the picker:
 - **external**: a member is admitted once `apiPathAllowed` admits every path it sends,
   each on its own (`HOST_SESSIONS_PATHS`): `sessions` needs `/api/chat/slots` and
   `/api/config/default-agent`, `send` needs `/api/chat`, `create` needs `/api/chat/slots`
-  and `/api/dashboard/config` (the default memory mode `createChatSlot` reads), and
+  and `/api/dashboard/config` (the default memory mode `createChatSlot` reads), `resume`
+  checks the two paths it sends with the history key in them
+  (`/api/sessions/<key>/meta` and `/api/chat/slots/<key>/resume`), and
   `decide` checks the one route it sends, `/api/chat/slots/<key>/approve` for a session's
   own request or `/api/approvals/<id>/<action>` for a background one. A member not
   admitted sends nothing: `sessions` is `null`, the default-agent read stays disabled, and
-  `send`, `create` and `decide` reject with `AppApiPermissionError`. `can` answers the same
+  `send`, `create`, `decide` and `resume` reject with `AppApiPermissionError`. `can` answers the same
   checks so a page can hide a control that would refuse.
 - **builtin**: every member, as host code.
 - **none**: the external answer with nothing declared, the refusal.

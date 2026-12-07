@@ -6,10 +6,11 @@
  * It is host code. Every member reads the dashboard's own store or calls the
  * dashboard's own client, so a session an app shows reads and behaves exactly as
  * the sidebar's row does: the same title, agent label, live state, pending
- * approval and recency, the same send receipt and the same decide. An app with
- * only the scoped transport could not do that: `POST /api/chat/slots` through it
- * creates a session the app owns, not the person's, and the live list would be a
- * full re-read on every slot change.
+ * approval and recency, the same send receipt and the same decide, and a closed
+ * session reopens as the History pane reopens it (its own title, its own folder).
+ * An app with only the scoped transport could not do that: `POST /api/chat/slots`
+ * (or a slot's `/resume`) through it makes a session the app owns, not the
+ * person's, and the live list would be a full re-read on every slot change.
  *
  * What a member may do is decided by the identity the host published, the way
  * `ProjectPicker` is:
@@ -40,7 +41,8 @@ import { recencyEpoch } from '../components/commandPalette/providers/recentsProv
 import { alreadyResolvedDecision, settledElsewhereLine } from '../components/chat-input/sharedDecision'
 import { i18nT } from '../i18n/t'
 import { useLanguageGeneration } from '../i18n/useLanguageGeneration'
-import { useAppSelector } from '../store'
+import { useAppDispatch, useAppSelector } from '../store'
+import { resumeFromHistory } from '../store/chatSlice'
 import { selectSlotsWithLiveLastTs } from '../store/slotLastTs'
 import type { ApprovalTarget, ChatSlot } from '../types'
 import { approvalGoneKey, coordinatorTarget, nativeTarget } from '../types/approvalTarget'
@@ -64,7 +66,19 @@ export const HOST_SESSIONS_PATHS = {
   decide: ['/api/chat/slots/{key}/approve', '/api/approvals/{id}/{action}'],
   /** The create, and the default memory mode a new session starts with. */
   create: ['/api/chat/slots', '/api/dashboard/config'],
+  /** The closed session's title lookup, and the resume. The resume checks the
+   *  two paths it sends, with the session's history key in them. */
+  resume: ['/api/sessions/{key}/meta', '/api/chat/slots/{key}/resume'],
 } as const
+
+/** A session's history key, the transcript stem a resume takes: `dashboard_<slot>`.
+ *  Accepts that stem, the slot's `dashboard:<slot>` session key, or a bare slot. */
+export function historyKeyOf(sessionKey: string): string {
+  const key = sessionKey.trim()
+  if (key.startsWith('dashboard_')) return key
+  if (key.startsWith('dashboard:')) return 'dashboard_' + key.slice('dashboard:'.length)
+  return 'dashboard_' + key
+}
 
 /** A tool approval a session is waiting on. Decide it by passing this object back
  *  to `decide`; one the hook did not hand out decides nothing. */
@@ -124,11 +138,21 @@ export type HostSessionDecision =
   | { readonly outcome: 'settled' | 'gone' | 'reject-only'; readonly message: string }
   | { readonly outcome: 'failed'; readonly message: string; readonly report?: ErrorReport }
 
+/** What a resume came to. `opened`: the session is open again, the person's, with
+ *  its own title, in its own folder (`folderId`, '' when it is in none); the page
+ *  stays in front. `gone`: no transcript is left to reopen, and `message` says so
+ *  in the dashboard's words. `failed`: the lookup or the resume did not answer,
+ *  so nothing proves the session is gone; try again or open it from History. */
+export type HostSessionResume =
+  | { readonly outcome: 'opened'; readonly key: string; readonly folderId: string }
+  | { readonly outcome: 'gone'; readonly message: string }
+  | { readonly outcome: 'failed'; readonly report?: ErrorReport }
+
 export interface HostSessions {
   /** The dashboard's live sessions, newest first, or null when not admitted. */
   readonly sessions: readonly HostSession[] | null
   /** Which members this page may use, so a page can hide a control that would refuse. */
-  readonly can: { readonly sessions: boolean; readonly send: boolean; readonly decide: boolean; readonly create: boolean }
+  readonly can: { readonly sessions: boolean; readonly send: boolean; readonly decide: boolean; readonly create: boolean; readonly resume: boolean }
   /** Send `message` to the session, as the person typing it there would. With
    *  `steer` on a running session it is injected into the running turn. */
   send(sessionKey: string, message: string, opts?: { steer?: boolean }): Promise<HostSessionSendResult>
@@ -138,6 +162,10 @@ export interface HostSessions {
   /** Start a new session for the person, as the sidebar's New session does,
    *  without leaving the page. */
   create(): Promise<{ key: string }>
+  /** Reopen a closed session as the History pane does, without leaving the page.
+   *  `sessionKey` is its history key (`dashboard_<slot>`), its session key
+   *  (`dashboard:<slot>`) or the bare slot. */
+  resume(sessionKey: string): Promise<HostSessionResume>
 }
 
 const NO_PATHS: readonly string[] = []
@@ -173,6 +201,7 @@ function decisionFor(err: unknown): HostSessionDecision {
 
 export function useHostSessions(): HostSessions {
   const identity = useAppIdentity()
+  const dispatch = useAppDispatch()
   const sdk = useContext(AppSdkContext)
   const builtin = identity?.origin === 'builtin'
   // Read off the context directly, not through useAppApi(), which throws with
@@ -268,13 +297,44 @@ export function useHostSessions(): HostSessions {
     return { key: slot.key }
   }, [firstRefused, refuse])
 
+  const resume = useCallback(async (sessionKey: string): Promise<HostSessionResume> => {
+    const key = historyKeyOf(sessionKey)
+    const sent = HOST_SESSIONS_PATHS.resume.map((path) => path.replace('{key}', encodeURIComponent(key)))
+    const refused = firstRefused(sent)
+    if (refused) throw refuse(refused)
+    // The same two steps as the History pane's open of a closed row
+    // (lib/openClosedSession): the title from the transcript, then the
+    // dashboard's own resume, which files the session back in its folder. The
+    // resume only activates the slot in the store, so the page stays in front.
+    let row: Awaited<ReturnType<typeof api.sessionMeta>> | undefined
+    try {
+      row = await api.sessionMeta(key)
+    } catch (err) {
+      const report = reportForError(err)
+      return report ? { outcome: 'failed', report } : { outcome: 'failed' }
+    }
+    if (!row) {
+      return { outcome: 'gone', message: i18nT('store.chatSlice.session_gone_open_failed_named', { name: key }) as string }
+    }
+    try {
+      const done = await dispatch(resumeFromHistory({ key: row.key, title: row.title || row.key })).unwrap()
+      if (!done.ok) return { outcome: 'failed' }
+      return { outcome: 'opened', key: done.key, folderId: done.folderId }
+    } catch (err) {
+      const report = reportForError(err)
+      return report ? { outcome: 'failed', report } : { outcome: 'failed' }
+    }
+  }, [dispatch, firstRefused, refuse])
+
   const can = useMemo(() => ({
     sessions: listAdmitted,
     send: admits(HOST_SESSIONS_PATHS.send),
     // Both decide routes, with a placeholder where the request names itself.
     decide: admits(['/api/chat/slots/session/approve', '/api/approvals/request/approve']),
     create: admits(HOST_SESSIONS_PATHS.create),
+    // Both resume routes, with a placeholder where the session names itself.
+    resume: admits(['/api/sessions/session/meta', '/api/chat/slots/session/resume']),
   }), [listAdmitted, admits])
 
-  return useMemo(() => ({ sessions, can, send, decide, create }), [sessions, can, send, decide, create])
+  return useMemo(() => ({ sessions, can, send, decide, create, resume }), [sessions, can, send, decide, create, resume])
 }
