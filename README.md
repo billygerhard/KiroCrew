@@ -41,6 +41,26 @@ reviewer:
 4. Moves the file to `submitted/` or `declined/` with the outcome in the front matter,
    then commits and pushes to this branch.
 
+## When to send a PR instead of only filing
+
+File the issue first, always. Open a PR as well only if every one of these holds;
+if any one fails, file the issue and stop:
+
+- The issue is tier T1, or it is the issue this review just filed and it has no
+  tier yet. Never T3/T4 or parked.
+- No one else has a PR or an assignee on it.
+- The fix is under about 100 changed lines, in one area, plus its tests.
+- It touches no security, hooks, trust, sandbox or path-policy code (those need a
+  maintainer's Sensitive Change Review).
+- It changes no UI (those need screenshot evidence).
+- It needs no RFC or design decision.
+- Fewer than 2 PRs opened from this queue are still open.
+
+Exit rule for an open PR: if it has not merged 7 days after opening, or a review
+lane blocks it twice on the same code, close the PR with a one-line comment and
+leave the issue for maintainers. Fix findings by changing the code; never add
+hardening beyond the bug to satisfy a reviewer.
+
 A fix on the fork is a quick unblock, not a design. A draft may link the commit as
 evidence that the problem is real, but the reviewer writes any upstream fix from scratch
 against upstream `main` and leaves the fork commit out of the filed issue body.
