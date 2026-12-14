@@ -1,6 +1,7 @@
 ---
 title: Option to drop stale tool output from a long session without a model call
 labels: enhancement
+declined: posted as a comment on the related open issue instead of a duplicate: https://github.com/kirodotdev/KiroCrew/issues/42170#issuecomment-7715892293
 ---
 
 ## What
