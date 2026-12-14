@@ -41,10 +41,14 @@ reviewer:
 4. Moves the file to `submitted/` or `declined/` with the outcome in the front matter,
    then commits and pushes to this branch.
 
-## When to send a PR instead of only filing
+## When to propose a PR instead of only filing
 
-File the issue first, always. Open a PR as well only if every one of these holds;
-if any one fails, file the issue and stop:
+File the issue first, always. The review never opens a PR by itself. If every one
+of the checks below holds, send Billy a message (send_message) after filing that
+gives the issue link, a one-line description of the fix, its rough size, and asks:
+"PR it, or wait for maintainers?" Then stop. Billy answers from a chat, and only
+that chat opens the PR. If any one check fails, file the issue and stop without
+asking:
 
 - The issue is tier T1, or it is the issue this review just filed and it has no
   tier yet. Never T3/T4 or parked.
