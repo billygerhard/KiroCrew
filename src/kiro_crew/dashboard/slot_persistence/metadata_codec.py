@@ -565,6 +565,7 @@ def _read_app_agent_owner(r: _Read) -> None:
 
     cp._restore_app_agent_owner(r.slot, r.meta)
 
+
 def _read_project(r: _Read) -> None:
     from kiro_crew.dashboard.transcript_binding import seed_project_line
 

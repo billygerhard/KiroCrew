@@ -4575,6 +4575,14 @@
       "start_title": "Nasıl başlamak istersiniz?",
       "without_sign_in": "Kiro oturumu açmadan yerleşik altyapıyı veya Kiro modellerini kullanamazsınız."
     },
+    "backendSelector": {
+      "backend_name": "Arka uç: {{name}}",
+      "default_backend": "Varsayılan arka uç",
+      "backend_list": "Arka uç listesi",
+      "backend_list_unavailable": "Arka uç listesi kullanılamıyor",
+      "no_backends_registered": "Kayıtlı arka uç yok",
+      "default": "Varsayılan"
+    },
     "folderColorNames": {
       "amber": "Kehribar",
       "blue": "Mavi",

@@ -854,8 +854,8 @@ class TestContinueNote:
     @pytest.mark.asyncio
     async def test_the_note_rides_on_the_entry_and_the_body_is_unchanged(self, _patched):
         from kiro_crew.dashboard.chat_utils import (
-            CONTINUE_NOTE_META,
             _MANUAL_CONTINUE_MSG,
+            CONTINUE_NOTE_META,
         )
 
         slot = _ChatSlot("s")

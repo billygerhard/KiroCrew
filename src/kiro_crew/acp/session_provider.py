@@ -630,15 +630,9 @@ class AcpSessionProvider(LLMProvider):
     _shutdown_shared = _sp_shared.shutdown_shared
 
     async def hand_off_runtime(self) -> "AcpRuntime | None":
-        """Stop owning a runtime that sub-agent sessions still run on.
+        """Stop owning a runtime sub-agents still run on; ``None`` when never owned.
 
-        For a parent moving to another backend while its children run: after this,
-        :meth:`shutdown` takes the co-tenant arm and ends only this session, the
-        transcript is kept as the successor's resume material, and the caller parks
-        the returned runtime to drain (``session_handoff.park_until_drained``). The
-        lease is released here, so the drain reaper's kill is authorized.
-        ``None`` when this provider never owned its runtime.
-        """
+        :meth:`shutdown` then ends only this session (``session_handoff``)."""
         if not self._owns_runtime:
             return None
         await self.release_runtime_lease()

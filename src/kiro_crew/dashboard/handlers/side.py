@@ -40,6 +40,7 @@ from kiro_crew.config.loader import (
     resolve_agent_bindings,
 )
 from kiro_crew.dashboard.handlers.prompts_authoring import _utf8_or_none
+from kiro_crew.dashboard.handlers.side_pick import bind_pick, side_backend_for, side_pick
 from kiro_crew.dashboard.handlers.side_queue_body import read_side_queue_body
 from kiro_crew.dashboard.request_priority import owner_start_priority
 from kiro_crew.dashboard.side_context import build_side_message
@@ -595,25 +596,12 @@ async def _run_side_turn(
         # The config itself is kept too: the first-turn envelope reads the
         # reply-style setting off it (``build_side_format_prompt``), and a
         # failed load leaves it ``None`` so that block is simply omitted.
-        # Deferred: chat_runner imports this module's neighbours at load.
-        from kiro_crew.dashboard.chat_runner import slot_backend, slot_backend_override
-
-        # The chat's own backend pick decides the tool posture and allocates the
-        # session, so the two never disagree.
-        picked = slot_backend_override(slot)
+        picked = side_pick(slot)
         side_backend: str | None = None
         cfg: KiroCrewConfig | None = None
         try:
             cfg = KiroCrewConfig.load()
-            # Through the same governance gate the session's own allocation
-            # crosses, so a pick policy disallows decides no posture.
-            side_backend = (
-                slot_backend(
-                    slot, cfg.agent.member_acp_backend, cfg.agent.acp_backend, picked=picked
-                )
-                if picked
-                else cfg.agent.acp_backend
-            )
+            side_backend = side_backend_for(slot, cfg, picked)
             # Warm off-loop, resolve inline — same reasoning as the main chat path
             # (offloading the resolver itself would swallow a StopIteration into a
             # Future and hang the await).
@@ -743,9 +731,7 @@ async def _run_side_turn(
             side_agent = kiro_agent or slot_agent
             approval_policy = ToolApprovalPolicy.REJECT_ALL
             binding = (side_agent or "", project or "", "reject_all")
-        if picked:
-            # A picked backend is part of what the session was spawned on.
-            binding = (binding[0], binding[1], f"{binding[2]}|backend={picked['backend_override']}")
+        binding = bind_pick(binding, picked)
         if slot.is_restricted:
             # Memory withheld as in the incognito or temporary parent (on claude,
             # Claude Code's auto-memory off); in the binding so a tightening rebinds.

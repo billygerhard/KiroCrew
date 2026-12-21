@@ -636,11 +636,8 @@ def _advertised_cc_models(request: web.Request, namespace: str) -> list[dict]:
     otherwise answer the codex picker with claude ids --
     every one of which codex refuses.
 
-    The FULLEST matching live snapshot wins, not the newest: a session/new that
-    races the adapter's entitlement lookup answers a degraded short list while
-    sibling sessions hold the full one, and taking the newest let one such session
-    shrink every chat's picker. Over-offering fails open, since ``set_model`` awaits
-    the adapter's reply and a model the account lacks is refused visibly.
+    The FULLEST live snapshot wins, not the newest: a session/new racing the adapter's
+    entitlement lookup answers a short list. ``set_model`` still refuses a bad pick.
     """
     try:
         state: DashboardState = request.app["state"]
@@ -664,11 +661,8 @@ def _advertised_cc_models(request: web.Request, namespace: str) -> list[dict]:
         except Exception:  # A provider whose list fails gives no evidence; ask the next one.
             continue
         rows = model_registry.live_advertised_model_rows(advertised) if advertised else []
-        if len(rows) > len(best):
-            best = rows
-    if best:
-        return best
-    return [
+        best = max(best, rows, key=len)
+    return best or [
         {
             "model_name": r["model_name"],
             "display_name": r.get("display_name", "") or r["model_name"],
@@ -1420,8 +1414,7 @@ async def api_models(request: web.Request) -> web.Response:
     if backend == ACP_BACKEND_CLAUDE:
         rows = _cc_models(request, configured_default=_scoped_default(cfg, backend))
         return web.json_response(mark_judge_pin_refusals(rows))
-    static_rows = static_descriptor_models(backend)
-    if static_rows is not None:
+    if (static_rows := static_descriptor_models(backend)) is not None:
         return web.json_response(mark_judge_pin_refusals(static_rows))
     if capabilities_for(backend).resolves_model_from_advertised_list or (
         backend in ACP_BACKENDS_MODEL_AT_LAUNCH
