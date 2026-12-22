@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from kiro_crew import session_handoff
+from kiro_crew.testing.wait import await_until
 
 
 class _Runtime:
@@ -43,7 +44,7 @@ def test_a_parked_runtime_is_kept_while_busy_and_killed_once_drained(fast_poll):
             await asyncio.sleep(0)
         assert not runtime.killed.is_set()
         runtime.sessions = 0
-        await asyncio.wait_for(runtime.killed.wait(), timeout=5)
+        await await_until(runtime.killed)
         for _ in range(5):
             await asyncio.sleep(0)
         assert runtime not in owner._draining_subagent_runtimes
@@ -58,7 +59,7 @@ def test_a_runtime_another_reaper_took_ends_the_watcher(fast_poll):
         owner._draining_subagent_runtimes.remove(runtime)
         runtime.sessions = 0
         (task,) = owner._background_tasks
-        await asyncio.wait_for(task, timeout=5)
+        await await_until(task)
         assert not runtime.killed.is_set()
 
     asyncio.run(scenario())

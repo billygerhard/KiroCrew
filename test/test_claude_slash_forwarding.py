@@ -180,7 +180,7 @@ class TestBackendResolution:
         state = _make_state(tmp_path)
         state.sessions.get_provider = MagicMock(return_value=None)
         with patch(
-            "kiro_crew.dashboard.chat_runner.select_provider_backend",
+            "kiro_crew.members.select_provider_backend",
             return_value=ACP_BACKEND_CLAUDE,
         ):
             assert await _forwards_harness_command(
