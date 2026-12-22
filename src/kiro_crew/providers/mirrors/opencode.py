@@ -149,9 +149,17 @@ def is_session_bound_work_ledger_stub(stub: Mapping[str, Any], session_token: st
     Fails closed: anything unreadable answers ``False``. Restrictions, ``disabled``
     and the ``tools`` allowlist are not decided here; the caller still applies them.
     """
+    return is_session_bound_stub(stub, _work_ledger_server(), session_token)
+
+
+def is_session_bound_stub(stub: Mapping[str, Any], server: str, session_token: str) -> bool:
+    """Whether *stub* is the gateway's broker stub for *server*, bound to *session_token*.
+
+    The shape :func:`is_session_bound_work_ledger_stub` describes, for a server the
+    caller names. Which servers may be admitted at all is the caller's decision.
+    """
     if not session_token:
         return False
-    server = _work_ledger_server()
     if stub.get("name") != server:
         return False
     if str(stub.get("type") or _STDIO_TAG) != _STDIO_TAG:
@@ -298,6 +306,7 @@ def place_single_binary_array(
     session_key: str = "",
     channel_id: str = "",
     session_token: str = "",
+    session_bound_servers: frozenset[str] = frozenset(),
 ) -> list[dict[str, Any]]:
     """The ``mcpServers`` array for a single-binary harness, both halves of it.
 
@@ -321,8 +330,22 @@ def place_single_binary_array(
     and only when its server is not withheld for an unhonoured restriction. It still
     passes the ``tools`` allowlist, which also refuses a server switched off whole. A
     spec-described work-ledger entry stays withheld and is never handed a credential.
+
+    *session_bound_servers* names further identity-bound servers whose stub this
+    backend may mount, in the same exact shape and under the same restrictions. Empty
+    for every built-in harness; see ``descriptor_array.session_control_servers``. One
+    the spec narrows by ``excludedTools`` or a ``permissions`` deny stays withheld,
+    because this array has no form for either.
     """
+    # Imported at call time, as session_mcp does: it loads dashboard code.
+    from kiro_crew.acp.default_crew_servers import narrowed_per_tool
+
     withheld = withheld_servers(frozenset()) | unhonoured
+    bound = frozenset(
+        server
+        for server in session_bound_servers
+        if not narrowed_per_tool(projection.agent_spec or {}, server)
+    )
     kept: list[dict[str, Any]] = []
     for element in projection.servers:
         name = element.get("name")
@@ -359,9 +382,11 @@ def place_single_binary_array(
             continue
         name = stub.get("name")
         # The work-ledger stub is the gateway's, bound by the stub token the broker
-        # checks on every call, so it is admitted in that exact shape only.
-        admissible = name not in unhonoured and is_session_bound_work_ledger_stub(
-            stub, session_token
+        # checks on every call, so it is admitted in that exact shape only. A server
+        # in *bound* is held to the same shape.
+        admissible = name not in unhonoured and (
+            is_session_bound_work_ledger_stub(stub, session_token)
+            or (name in bound and is_session_bound_stub(stub, str(name), session_token))
         )
         if name in withheld and not admissible:
             logger.warning(
@@ -394,6 +419,7 @@ def opencode_projection(
     channel_id: str = "",
     session_token: str = "",
     denies_in_force: Collection[str] | None = None,
+    session_bound_servers: frozenset[str] = frozenset(),
 ) -> SessionProjection:
     """The whole opencode array -- spec translation AND pooled stubs -- plus its deny rules.
 
@@ -420,6 +446,9 @@ def opencode_projection(
     ``denied_tools`` stays EMPTY. The client's per-call refusal needs a structured
     ``(server, tool)`` on the call, and this harness sends only a fused title, so
     pairs here could never match.
+
+    *session_bound_servers* is passed to :func:`place_single_binary_array`; opencode
+    itself passes none.
 
     Blocking (parses the agent spec once), so callers run it off the event loop.
     """
@@ -452,6 +481,7 @@ def opencode_projection(
         session_key=session_key,
         channel_id=channel_id,
         session_token=session_token,
+        session_bound_servers=session_bound_servers,
     )
     return SessionProjection(
         params={"mcpServers": out},

@@ -35,7 +35,10 @@ fail-CLOSED for a host whose capabilities Crew has not measured:
   logged, rather than a tool the operator switched off still being reachable;
 * Crew's own identity-bound managed servers are withheld rather than mounted
   credential-less, and the control plane carries this session's identity on the
-  ELEMENT, because the identity may ride only an element Crew itself derived;
+  ELEMENT, because the identity may ride only an element Crew itself derived. The
+  exceptions are gateway broker stubs bound to this session's token: the work
+  ledger's on every harness, and the dashboard's (session control) on a harness that
+  speaks a builtin's protocol, see :func:`session_control_servers`;
 * the ``type: "stdio"`` tag is dropped. ACP v1 makes stdio the UNTAGGED member, so
   the tag carries no information for a conforming host, and an adapter that
   discriminates on its presence would route the element down a remote branch.
@@ -49,10 +52,36 @@ from __future__ import annotations
 
 from typing import Any, Collection, Mapping
 
+from kiro_crew.agent_sdk.backends import ACP_BACKENDS_MEMBER_DISPATCH
+from kiro_crew.agent_sdk.capability_inheritance import inherits_capabilities
 from kiro_crew.providers.mirrors.base import SessionProjection
 from kiro_crew.providers.mirrors.opencode import opencode_projection
 
-__all__ = ["DescriptorArrayProjection", "descriptor_array_projection"]
+__all__ = [
+    "DescriptorArrayProjection",
+    "descriptor_array_projection",
+    "session_control_servers",
+]
+
+
+def session_control_servers(backend: str) -> frozenset[str]:
+    """The session-control server, when *backend* may mount its session-bound stub.
+
+    A conductor needs two of Crew's identity-bound servers: the work ledger and the
+    dashboard. Only a harness that inherits its capabilities from a builtin that
+    mounts session control (a Claude seat, ``capabilities_from: "claude"``) gets the
+    second. A harness that merely declares ``member_tools`` was measured for a Bot's
+    own mount, not for this, so it gets none.
+
+    This opens the server to a session; it grants nothing. The agent's own ``tools``
+    must still name it, and its restrictions still apply.
+    """
+    if not (inherits_capabilities(backend) and backend in ACP_BACKENDS_MEMBER_DISPATCH):
+        return frozenset()
+    # Imported at call time: members sits above the provider layer.
+    from kiro_crew.members import MEMBER_DISPATCH_SERVER
+
+    return frozenset({MEMBER_DISPATCH_SERVER})
 
 
 def descriptor_array_projection(
@@ -64,14 +93,18 @@ def descriptor_array_projection(
     session_key: str = "",
     channel_id: str = "",
     session_token: str = "",
+    session_bound_servers: frozenset[str] = frozenset(),
 ) -> SessionProjection:
     """The array for an operator-declared ``session_array`` harness.
 
-    :func:`~kiro_crew.providers.mirrors.opencode.opencode_projection` verbatim, and
-    the whole of the implementation, because an unmeasured transport wants that
-    module's rules rather than a looser set written for the fact that it is
-    unknown. What this adds is the ADDRESS: a function an operator-declared backend
-    can be given without a shipped id naming it.
+    :func:`~kiro_crew.providers.mirrors.opencode.opencode_projection` is the whole of
+    the implementation, because an unmeasured transport wants that module's rules
+    rather than a looser set written for the fact that it is unknown. What this adds
+    is the ADDRESS: a function an operator-declared backend can be given without a
+    shipped id naming it.
+
+    ``denies_in_force`` is always empty: nothing seeds opencode's ``deny`` rules on
+    this path, so a server with a switched-off tool is withheld whole.
     """
     return opencode_projection(
         agent,
@@ -81,6 +114,8 @@ def descriptor_array_projection(
         session_key=session_key,
         channel_id=channel_id,
         session_token=session_token,
+        denies_in_force=(),
+        session_bound_servers=session_bound_servers,
     )
 
 
@@ -127,4 +162,5 @@ class DescriptorArrayProjection:
             session_key=session_key,
             channel_id=channel_id,
             session_token=session_token,
+            session_bound_servers=session_control_servers(self.backend),
         )
