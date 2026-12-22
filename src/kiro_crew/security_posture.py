@@ -1174,6 +1174,9 @@ NON_EGRESS_REDACTION_MODULES: frozenset[str] = frozenset(
         # ``mcp_core`` returns or forwards them, and the egress boundary is the
         # transport the result crosses.
         "mcp_core_parts/crew.py",
+        # Same class as mcp_core.py: publish_branch redacts git's own reply before it
+        # returns to the agent as the tool result.
+        "mcp_tools/git_publish.py",
         "mcp_core_parts/gateway.py",
         "mcp_core_parts/history.py",
         # Same class as mcp_core.py: this stdio server redacts every rendered tool

@@ -235,6 +235,14 @@ ROUTES: Final[dict[tuple[str, str], RouteAccess]] = {
     ("POST", "/api/chat/slots/{slot}/approve-for-me"): RouteAccess(
         "chat.approve_for_me.change", UNSTABLE
     ),
+    # Owner dashboard, or an internal caller that names no session
+    # (chat_slot_backend_route.py): the backend the chat's next turn starts on.
+    ("POST", "/api/chat/slots/{slot}/backend"): RouteAccess("chat.backend.change", UNSTABLE),
+    # Loopback plus X-Local-Secret, a session caller holding session control over the
+    # target (handlers/session_control.py): the same pick for another session.
+    ("POST", "/api/session-control/set-backend"): RouteAccess(
+        "session_control.backend.change", UNSTABLE
+    ),
     # Dashboard or app owning the slot (chat_api/slot_effort.py); moves the live claude
     # session out of Claude's auto mode, never into it.
     ("POST", "/api/chat/slots/{slot}/auto-mode"): RouteAccess("chat.auto_mode.leave", UNSTABLE),

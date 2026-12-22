@@ -82,11 +82,11 @@ def _reset_operator_backends_loaded() -> None:
 
 def _persisted_acp_backend() -> str | None:
     """``agent.acp_backend`` as written in ``config.json``, or ``None``."""
+    from kiro_crew.config.loader_locations import read_config_text
     from kiro_crew.config.paths import config_dir
 
     try:
-        with open(config_dir() / "config.json", "r", encoding="utf-8") as handle:
-            data = json.load(handle)
+        data = json.loads(read_config_text(config_dir() / "config.json"))
     except (OSError, ValueError):
         return None
     agent = data.get("agent") if isinstance(data, dict) else None

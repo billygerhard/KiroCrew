@@ -176,10 +176,19 @@ def _off_backend_pick(state, slot, cfg, live) -> bool:
     family resumes the same session, so nothing is replayed. Other unpicked
     chats follow the gateway default as before.
     """
+    from kiro_crew.dashboard.crew_api_app_turn import grant_of
+
     key = effective_session_key(slot)
-    if live is None:
+    if live is None or grant_of(slot):
+        # A local grant runs on one engine by name, not on a chat's pick:
+        # ``_live_session_off_slot_backend`` holds it there.
         return False
     running = capabilities_of(live).backend
+    if running is None:
+        # A provider naming no backend is left alone, as in
+        # ``_live_session_off_slot_backend``: it could never match, so a pick would
+        # reset it on every turn.
+        return False
     if not slot_backend_override(slot) and state.sessions.allocation_backend_override(key) is None:
         from kiro_crew.agent_sdk.operator_backend_registry import same_session_family
 
