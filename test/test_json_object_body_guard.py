@@ -487,6 +487,8 @@ _CAP_REGISTER: dict[str, tuple[str, str]] = {
         _BOUNDED_CONTROL_FIELDS,
     ),
     "chat_api/continue_turn.py::api_chat_slot_end_wait": ("<default>", _BOUNDED_CONTROL_FIELDS),
+    "chat_api/continue_turn.py::api_chat_slot_continue": ("<default>", _BOUNDED_CONTROL_FIELDS),
+    "chat_slot_backend_route.py::api_chat_slot_backend": ("<default>", _BOUNDED_CONTROL_FIELDS),
     "chat_api/turn_stop.py::api_chat_slot_interrupt": ("<default>", _BOUNDED_CONTROL_FIELDS),
     "chat_api/prompt_queue.py::api_chat_slot_queue_edit": ("None", _UNBOUNDED_USER_CONTENT),
     "chat_api/prompt_queue.py::api_chat_slot_queue_reorder": ("<default>", _BOUNDED_CONTROL_FIELDS),
