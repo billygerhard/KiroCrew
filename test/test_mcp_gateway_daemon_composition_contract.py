@@ -40,6 +40,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from kiro_crew.code_fingerprint import code_fingerprints
 from kiro_crew.mcp_caller import CallerContext
 from kiro_crew.mcp_gateway import gatewayd as gw
 from kiro_crew.mcp_gateway import transport
@@ -230,13 +231,14 @@ def _registered_line(frame: dict[str, Any]) -> bytes:
     # the contract reproduces it rather than hardcoding a fixed string.
     return (
         '{"type":"registered","backend_id":"pending-%s","pool_label":%s,'
-        '"fingerprint":%s,'
+        '"fingerprint":%s,"fingerprints":%s,'
         '"capabilities":["ensure_backend","bridge_ping","poolable_ack",'
         '"spawn_queue","tenant_nonce"]}\n'
         % (
             pool_key.stable_hash()[:12],
             json.dumps(pool_key.human_readable()),
             json.dumps(gw.code_fingerprint()),
+            json.dumps(list(code_fingerprints()), separators=(",", ":")),
         )
     ).encode("utf-8")
 

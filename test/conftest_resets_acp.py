@@ -545,3 +545,39 @@ def _fresh_batch_guard_scan_budget():
     if guard is not None and hasattr(guard, "_scan_spent"):
         guard._scan_spent[:] = [0.0, 0.0]
     yield
+
+
+@per_test_guard
+def _forget_operator_backends():
+    """No ``harnesses.json`` backend registered, and no seat usage read, before a test.
+
+    A test that registers one leaves its id in the registry's tables
+    (``operator_backend_registry``: ``_REGISTERED_MIN_SANDBOX``,
+    ``_REGISTERED_MODEL_NAMESPACE``, ``_REGISTERED_MODEL_SOURCE``,
+    ``_REGISTERED_PROVIDER_LABELS``, ``_REGISTERED_SESSION_FAMILY``), in
+    ``capability_inheritance`` (``_capabilities_from``, ``_declared_members``), in the
+    harness table (``harness/__init__``: ``_OPERATOR_REGISTER``) and in
+    ``operator_registry`` (``_INVALID``, ``_UNSELECTABLE``); ``seat_rate_limits`` keeps
+    the usage file it read in ``_state``. Only modules already imported are reset.
+    """
+
+    def clear():
+        registry = sys.modules.get("kiro_crew.agent_sdk.operator_backend_registry")
+        if registry is not None and registry.registered_backend_ids():
+            registry._reset_registered_backends()
+        harness = sys.modules.get("kiro_crew.acp.harness")
+        if harness is not None:
+            harness._OPERATOR_REGISTER.clear()
+        operators = sys.modules.get("kiro_crew.acp.harness.operator_registry")
+        if operators is not None:
+            operators._INVALID.clear()
+            operators._UNSELECTABLE.clear()
+        limits = sys.modules.get("kiro_crew.acp.seat_rate_limits")
+        if limits is not None:
+            limits._state = None
+
+    clear()
+    try:
+        yield
+    finally:
+        clear()

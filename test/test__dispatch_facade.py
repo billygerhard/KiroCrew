@@ -250,4 +250,7 @@ def test_every_name_served_from_outside_the_family_is_visible_to_a_type_checker(
         if _home(getattr(_dispatch, name)).startswith("kiro_crew")
         and _home(getattr(_dispatch, name)) not in family
     }
-    assert served_from_outside == {}
+    # A capability set a harnesses.json backend can inherit is an ``InheritingSet``.
+    assert served_from_outside == {
+        "ACP_BACKENDS_SETTLED_TOOL_CALL": "kiro_crew.agent_sdk.capability_inheritance"
+    }

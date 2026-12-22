@@ -15,7 +15,7 @@ Instance fields written: ``_abandoned_steering``, ``_goose_active_run_id``,
 
 Instance fields read: ``_awaiting_permission``, ``_batch_window``, ``_cancelled``,
 ``_prompt_starts``, ``_prompt_written``, ``_queue``, ``_runtime``, ``_session_id``,
-``_turn_done``.
+``_tool_dispatched``, ``_tool_tracker``, ``_turn_done``.
 """
 
 from __future__ import annotations

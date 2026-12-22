@@ -202,12 +202,31 @@ def test_the_picker_takes_the_fullest_live_snapshot():
     assert [r["model_name"] for r in rows] == ["a", "b", "c"]
 
 
-def test_an_antigravity_shell_call_carries_a_verifiable_command():
+def test_an_agy_descriptor_shell_call_goes_through_antigravitys_agreement_check(monkeypatch):
+    """The agy backend runs Antigravity's own server under a harnesses.json id."""
+    from kiro_crew.acp._dispatch_parts.tool_call_identity import (
+        antigravity_gate_params,
+        states_antigravity_names,
+    )
     from kiro_crew.acp.types import _command_from_tool_params
+    from kiro_crew.agent_sdk import capability_inheritance, operator_backend_registry
 
-    assert _command_from_tool_params({"CommandLine": "ls -la", "Cwd": "/tmp"}) == "ls -la"
-    assert _command_from_tool_params({"commandLine": "pwd"}) == "pwd"
-    assert _command_from_tool_params({"command": "id", "CommandLine": "pwd"}) == "id"
+    monkeypatch.setattr(operator_backend_registry, "_registered_known", {"agy", "claude-seat1"})
+    monkeypatch.setattr(capability_inheritance, "_capabilities_from", {"claude-seat1": "claude"})
+
+    def command(params):
+        assert states_antigravity_names("agy", params)
+        return _command_from_tool_params(antigravity_gate_params(params, shell=True))
+
+    assert command({"CommandLine": "ls -la", "Cwd": "/tmp"}) == "ls -la"
+    # Two different commands, or another argument naming one: no command to verify.
+    assert command({"command": "id", "CommandLine": "pwd"}) is None
+    assert command({"CommandLine": "ls", "cmd": "rm -r x"}) is None
+    # Any other backend's params are never read that way.
+    assert states_antigravity_names("antigravity", {})
+    assert not states_antigravity_names("agy", {"command": "ls"})
+    assert not states_antigravity_names("claude-seat1", {"CommandLine": "ls"})
+    assert not states_antigravity_names("codex", {"CommandLine": "ls"})
 
 
 def test_a_steerable_claude_adapter_takes_the_steering_request_under_any_id():

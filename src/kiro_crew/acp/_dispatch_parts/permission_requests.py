@@ -36,6 +36,7 @@ from kiro_crew.acp._dispatch_parts.tool_call_identity import (
     antigravity_unverifiable_params,
     is_shell_kind,
     meta_builtin_server_names,
+    states_antigravity_names,
 )
 from kiro_crew.acp._dispatch_parts.tool_call_provenance import scoped_tool_cache_key
 from kiro_crew.acp.harness_tool_names import (
@@ -1276,7 +1277,7 @@ def build_permission_event(
         _resolved_raw_params = antigravity_unverifiable_params(_resolved_raw_params)
         tool_input = redact_text(_dumps_degraded(_resolved_raw_params, indent=2))
         tool_input_redacted = True
-    elif harness_backend == ACP_BACKEND_ANTIGRAVITY and not _cached_server:
+    elif not _cached_server and states_antigravity_names(harness_backend, _resolved_raw_params):
         _stated_params = _resolved_raw_params
         _resolved_raw_params = antigravity_gate_params(_resolved_raw_params, shell=is_shell)
         if is_shell and tool_input:

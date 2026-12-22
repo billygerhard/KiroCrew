@@ -22,7 +22,6 @@ from kiro_crew.acp.harness_tool_names import (
     MAX_HARNESS_TOOL_NAME_LEN,
 )
 from kiro_crew.acp_backends import ACP_BACKEND_ANTIGRAVITY, ACP_BACKEND_CLAUDE, ACP_BACKEND_CODEX
-from kiro_crew.agent_sdk.capability_inheritance import capability_source
 from kiro_crew.mcp_gateway.tool_surface import mcp_identity_name, mcp_identity_unreadable
 from kiro_crew.platform.tool_paths import _TARGET_PATH_MAX_NODES
 
@@ -278,6 +277,8 @@ def claude_mcp_stamp(update: dict[str, Any], *, backend: str) -> str:
     A harnesses.json backend that takes claude's capabilities (a Claude seat,
     ``claude-seat1``) runs the same claude-agent-acp, so its stamp is read too.
     """
+    from kiro_crew.agent_sdk.capability_inheritance import capability_source
+
     if capability_source(backend) == ACP_BACKEND_CLAUDE:
         meta = update.get("_meta")
         claude = meta.get("claudeCode") if isinstance(meta, dict) else None
@@ -489,6 +490,27 @@ def antigravity_command_conflict(params: object) -> bool:
         return False
     stated = [*_antigravity_stated_commands(params), *_antigravity_other_commands(params)]
     return bool(stated) and not (all(isinstance(v, str) for v in stated) and len(set(stated)) == 1)
+
+
+def states_antigravity_names(backend: str, params: object) -> bool:
+    """Whether *params* name their arguments the way Antigravity's ACP server does.
+
+    True for the built-in harness, and for a ``harnesses.json`` backend of its own
+    (never a builtin's clone) whose call states one of Antigravity's command names:
+    that descriptor runs the same server under another id, so its shell call goes
+    through the same agreement check.
+    """
+    if backend == ACP_BACKEND_ANTIGRAVITY:
+        return True
+    from kiro_crew.agent_sdk.capability_inheritance import capability_source
+    from kiro_crew.agent_sdk.operator_backend_registry import is_registered_backend
+
+    return (
+        isinstance(params, dict)
+        and any(key in params for key in _ANTIGRAVITY_COMMAND_KEYS)
+        and is_registered_backend(backend)
+        and capability_source(backend) == backend
+    )
 
 
 def antigravity_gate_params(params: dict[str, Any] | None, *, shell: bool) -> dict[str, Any] | None:

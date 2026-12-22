@@ -282,7 +282,7 @@ async def test_the_owning_device_replaying_a_stale_jti_rotates_instead_of_revoki
     first = await h.api_auth_refresh(_refresh_request(stale, trust=trust))
     assert first.status == 200
     # Past the multi-tab grace window, so only the patch can save it.
-    monkeypatch.setattr(rt, "REFRESH_GRACE_SECS", -1)
+    monkeypatch.setattr(rt, "REFRESH_GRACE_SECS", -1)  # flake-ok: no window at all, not a wait
 
     replay = await h.api_auth_refresh(_refresh_request(stale, trust=trust))
 

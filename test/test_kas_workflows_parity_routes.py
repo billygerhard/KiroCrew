@@ -553,6 +553,9 @@ class _Sessions:
     def allocation_requested_model(self, _key) -> str:
         return ""
 
+    def allocation_backend_override(self, _key) -> None:
+        return None
+
     def get_provider(self, _key):
         self.reads += 1
         return self.provider

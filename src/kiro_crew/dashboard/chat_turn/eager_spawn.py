@@ -643,7 +643,7 @@ def _slot_binding(slot: "_ChatSlot") -> tuple[str, str, str, str, str, str, str]
         named_store_or_empty(slot.memory_store),
         # The namespace the name is read in: a kind change is a binding change.
         slot.agent_kind,
-        slot.backend,
+        getattr(slot, "backend", ""),
     )
 
 

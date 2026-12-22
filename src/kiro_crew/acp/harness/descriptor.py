@@ -67,6 +67,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Collection, Iterable, Mapping
 
+from kiro_crew.bounded_read import bounded_read
 from kiro_crew.config.paths import config_dir
 
 logger = logging.getLogger(__name__)
@@ -963,7 +964,7 @@ def load_operator_descriptors(
             # over it, without holding an oversized body. An operator file of
             # a few descriptors is kilobytes; the cap is a refusal of the
             # shape that is not a descriptor file at all.
-            text = handle.read(HARNESSES_FILE_MAX_BYTES + 1)
+            text = bounded_read(handle, HARNESSES_FILE_MAX_BYTES + 1)
     except FileNotFoundError:
         return (), ()
     except OSError as exc:

@@ -132,7 +132,7 @@ SILENCE_CHECK_SECS = 1.0
 _CANCELLED_TURN_METERING_GRACE_SECS = 0.25
 
 
-def _close_unacked_session(self: AcpSessionHandle) -> None:
+def _close_unacked_session(handle: AcpSessionHandle) -> None:
     """Close a session whose turn ignored its cancel, keeping its record.
 
     The synthesized terminal event only unblocks the caller: the engine's turn
@@ -144,11 +144,11 @@ def _close_unacked_session(self: AcpSessionHandle) -> None:
     advertises ``sessionCapabilities.close``; anything else keeps the old
     behaviour.
     """
-    runtime = self._runtime
+    runtime = handle._runtime
     caps = (getattr(runtime, "_agent_capabilities", None) or {}).get("sessionCapabilities")
     if not (isinstance(caps, Mapping) and isinstance(caps.get("close"), Mapping)):
         return
-    sid = self._session_id
+    sid = handle._session_id
 
     async def _close() -> None:
         try:
@@ -160,7 +160,7 @@ def _close_unacked_session(self: AcpSessionHandle) -> None:
         except Exception:
             logger.warning("Closing session %s after its unacked cancel failed", sid, exc_info=True)
 
-    self.closed_after_unacked_cancel = asyncio.get_running_loop().create_task(_close())
+    handle.closed_after_unacked_cancel = asyncio.get_running_loop().create_task(_close())
 
 
 async def _dispatch_events(

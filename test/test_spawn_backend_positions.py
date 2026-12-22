@@ -44,6 +44,7 @@ _POSITIONS: dict[tuple[str, str, str], str] = {
     ("subagent_backend_guards.py", "configured_backends", "subagent_start_backend"): READER,
     ("subagent_backend_guards.py", "_configured_for", "select_provider_backend"): READER,
     ("subagent_manager/run_turn.py", "_run_inner_impl", "subagent_start_backend"): READER,
+    ("dashboard/chat_runner.py", "slot_backend", "select_provider_backend"): READER,
     (
         "dashboard/chat_api/slot_effort.py",
         "configured_backend_for_session",
@@ -71,26 +72,11 @@ _POSITIONS: dict[tuple[str, str, str], str] = {
     ): READER,
     ("channel_host/auto_detect.py", "_cold_session_harness", "select_provider_backend"): READER,
     (
-        "dashboard/chat_turn/slash_commands.py",
-        "_slash_command_backend",
-        "select_provider_backend",
-    ): READER,  # noqa: E501
-    (
-        "dashboard/chat_turn/slash_commands.py",
-        "_turn_slash_gate",
-        "select_provider_backend",
-    ): READER,
-    (
         "dashboard/handlers/template_server_request.py",
         "_caller_backend",
         "select_provider_backend",
     ): READER,  # noqa: E501
     ("dashboard/member_harness_notice.py", "harnesses_apart", "select_provider_backend"): READER,
-    (
-        "dashboard/session_control_parts/model_switch.py",
-        "set_model_target",
-        "select_provider_backend",
-    ): READER,  # noqa: E501
     ("dashboard/session_transfer_layers.py", "_slot_starts_on", "select_provider_backend"): READER,
     (
         "session_allocation_parts/scratch_cwd.py",
@@ -146,11 +132,6 @@ _POSITIONS: dict[tuple[str, str, str], str] = {
     ("channel.py", "_reset_busy_session", "get_or_create"): OUTSIDE,
     ("channel.py", "run_channel_agent", "get_or_create"): OUTSIDE,
     ("dashboard/chat_threads.py", "_thread_turn_body", "get_or_create"): OUTSIDE,
-    (
-        "dashboard/chat_turn/eager_spawn.py",
-        "_slot_session_start",
-        "select_provider_backend",
-    ): OUTSIDE,
     ("dashboard/chat_turn/eager_spawn.py", "_spawn_admitted_prefetch", "get_or_create"): OUTSIDE,
     (
         "dashboard/chat_turn/turn_admission.py",

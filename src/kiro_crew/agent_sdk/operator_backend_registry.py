@@ -102,7 +102,7 @@ def register_known_backend(
     earlier registration), a routing/permission_config mismatch or an empty label.
     All validation runs before any mutation, so a refusal leaves no half-written id.
     """
-    if not isinstance(backend_id, str) or not _REGISTERABLE_BACKEND_ID.match(backend_id):
+    if not isinstance(backend_id, str) or not _REGISTERABLE_BACKEND_ID.fullmatch(backend_id):
         raise ValueError(
             f"cannot register backend id {backend_id!r}: an id must match "
             f"{_REGISTERABLE_BACKEND_ID.pattern!r}"

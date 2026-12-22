@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from aiohttp import web
 
-from kiro_crew.dashboard.handlers._shared_session_memory import _read_session_key
+from kiro_crew.dashboard.handlers._shared import _read_session_key
 
 
 def _owner_caller_refusal(request: web.Request) -> web.Response | None:
@@ -59,7 +59,9 @@ async def api_chat_slot_backend(request: web.Request) -> web.Response:
     assert body is not None  # read_bounded_json returns (dict, None) on success
     pick = body.get("backend", "")
     if not isinstance(pick, str):
-        return web.json_response({"error": "backend must be a string"}, status=400)
+        return web.json_response(
+            {"error": "backend must be a string", "code": "invalid_backend"}, status=400
+        )
     try:
         out = await switch_slot_backend(
             state,

@@ -825,6 +825,7 @@ if TYPE_CHECKING:  # every owner-defined name in _EXPORTS, for type checkers and
         meta_builtin_server_names,
         meta_builtin_shell,
         stated_harness_tool_name,
+        states_antigravity_names,
     )
     from kiro_crew.acp._dispatch_parts.tool_call_provenance import (  # noqa: F401
         LIVENESS_DIGEST_PREFIX,

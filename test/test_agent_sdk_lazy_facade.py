@@ -101,7 +101,10 @@ def test_importing_the_facade_loads_only_the_backend_registry(
     first, used = fresh_imports["facade"]
     loaded = ast.literal_eval(first)
     assert "kiro_crew.agent_sdk.backends" in loaded
-    assert [m for m in loaded if not m.startswith("kiro_crew.agent_sdk.backends")] == []
+    # The registry's own leaf (``sys`` and ``typing`` only): a harnesses.json backend's
+    # inherited capabilities, which wrap the registry's sets as they are defined.
+    registry = ("kiro_crew.agent_sdk.backends", "kiro_crew.agent_sdk.capability_inheritance")
+    assert [m for m in loaded if not m.startswith(registry)] == []
     assert used == "True"
 
 

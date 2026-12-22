@@ -14,6 +14,7 @@ from kiro_crew.slack.gateway import GatewayOrchestrator
 def _gateway():
     gateway = object.__new__(GatewayOrchestrator)
     gateway._memory_repair_stop = threading.Event()
+    gateway._auto_migrate_task = None
     return gateway
 
 
@@ -105,9 +106,10 @@ async def test_loop_skips_rounds_while_busy_backs_off_then_resumes(monkeypatch, 
     # Three busy verdicts: no round, waits of 30, 60, 120. Then one round on a clear host.
     assert sleeps == [30.0, 60.0, 120.0, 30]
     assert rounds == [3]
-    paused = [r for r in caplog.records if "paused while the host is busy" in r.getMessage()]
-    resumed = [r for r in caplog.records if "repair resumed" in r.getMessage()]
-    assert len(paused) == 1 and "kernel memory pressure" in paused[0].getMessage()
+    ours = [r.getMessage() for r in caplog.records if r.name == "kiro_crew.slack.gateway"]
+    paused = [m for m in ours if "paused while the host is busy" in m]
+    resumed = [m for m in ours if "repair resumed" in m]
+    assert len(paused) == 1 and "kernel memory pressure" in paused[0]
     assert len(resumed) == 1
 
 

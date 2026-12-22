@@ -144,7 +144,7 @@ _MEMBERS: dict[str, tuple[str, object, str, str]] = {
     "record_failure": ("function", True, "1eda252b53bd", "facade"),
     "record_success": ("function", False, "958babeb61c8", "facade"),
     "release": ("function", False, "b3a2d80a5701", "facade"),
-    "release_subagent_runtime": ("function", True, "0f7ee42764e5", "companions"),
+    "release_subagent_runtime": ("function", True, "962b55cbe422", "companions"),
     "reserve_inbound_callback": ("function", False, "b58e9cc18136", "facade"),
     "restore_queue": ("function", False, "e233ef2976f2", "facade"),
     "resumable_hint": ("function", False, "1eda252b53bd", "facade"),

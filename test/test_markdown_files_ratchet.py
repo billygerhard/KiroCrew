@@ -24,7 +24,7 @@ import source_corpus
 #: Markdown files per directory, outside the trees named in the module docstring.
 MARKDOWN_PER_DIR: dict[str, int] = {
     ".": 10,
-    ".github": 1,
+    ".github": 2,  # CONTRIBUTING.md: how this fork is rebased
     ".github/review-prompts": 14,
     ".kiro/specs/agent-workspace-bindings": 1,
     ".kiro/specs/app-builder-kit": 3,

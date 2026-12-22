@@ -63,7 +63,7 @@ REFUSED_DESCRIPTOR_CAPABILITIES: Dict[str, str] = {
 #: ``id(InheritingSet)`` -> registered ids that declared that set's capability.
 _declared_members: Dict[int, Set[str]] = {}
 #: Set name -> its InheritingSet, filled by :func:`make_inheritable`.
-_sets_by_name: Dict[str, "InheritingSet"] = {}
+_sets_by_name: Dict[str, "InheritingSet"] = {}  # process-cache-ok: filled once at import
 
 #: Sets that are NOT inherited, each for a reason that is about the builtin's own
 #: launch, sign-in or driver rather than the protocol its adapter speaks.

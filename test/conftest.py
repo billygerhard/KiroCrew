@@ -395,6 +395,7 @@ from conftest_resets_acp import (  # noqa: E402,F401 -- bound for pytest and imp
     _drop_abandoned_load_barriers_of_closed_loops,
     _end_skill_projections_a_test_left,
     _forget_acp_plain_caches,
+    _forget_operator_backends,
     _fresh_batch_guard_scan_budget,
     _isolate_advertised_models_listener,
     _isolate_kas_approve_for_me,
