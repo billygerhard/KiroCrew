@@ -1,6 +1,7 @@
 ---
 title: monitor_watch wakes the session on green checks only when a review is required; otherwise it stops without a turn and alerts the user instead
 labels: enhancement
+issue: https://github.com/kirodotdev/KiroCrew/issues/60290
 ---
 
 ## What
