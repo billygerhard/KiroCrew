@@ -99,6 +99,12 @@ def render_plist(*, headless: bool = False) -> str:
         "    <true/>\n"
         "    <key>ExitTimeOut</key>\n"
         f"    <integer>{TOTAL_SHUTDOWN_BUDGET_SECS}</integer>\n"
+        # Without this launchd runs the agent as a daemon, which macOS holds at
+        # priority 20 with everything it starts. Any CI runner or build at the
+        # normal 31 then outranks the gateway, and its event loop stalls for
+        # seconds whenever the machine is busy.
+        "    <key>ProcessType</key>\n"
+        "    <string>Interactive</string>\n"
         "    <key>EnvironmentVariables</key>\n"
         "    <dict>\n"
         f"{env_entries}"

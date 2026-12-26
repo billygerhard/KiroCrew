@@ -1539,6 +1539,13 @@ class TestMacOSPlistRendering:
         plist.write_text(rendered)
         assert svc_macos.restart_contract_current(plist) is True
 
+    def test_render_plist_runs_the_gateway_at_normal_priority(self):
+        """Without ProcessType launchd holds the gateway below every CI runner."""
+        from kiro_crew.service import macos as svc_macos
+
+        payload = plistlib.loads(svc_macos.render_plist().encode())
+        assert payload["ProcessType"] == "Interactive"
+
     def test_restart_contract_rejects_legacy_and_unbounded_definitions(self, tmp_path):
         from kiro_crew.gateway_shutdown_budget import TOTAL_SHUTDOWN_BUDGET_SECS
         from kiro_crew.service import macos as svc_macos
