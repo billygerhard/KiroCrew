@@ -1,6 +1,9 @@
 ---
 title: A pull request monitor stops for good after about 45 seconds without network
 labels: bug
+fork-evidence: tested fix at https://github.com/billygerhard/KiroCrew/commit/d7b1b27ab6 (evidence only; leave it out of the filed body)
+related: kirodotdev/KiroCrew#59258 is a different cause (a failed wake turn, not a failed read); searched 2026-12-26, no existing report of this one
+pr-candidate: yes, 68 lines added and 19 removed under src/ in one area, plus tests; Billy wants this fixed upstream
 ---
 
 ## What
