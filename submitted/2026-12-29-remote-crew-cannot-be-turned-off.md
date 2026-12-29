@@ -1,6 +1,7 @@
 ---
 title: Remote Crew can't be turned off in Settings, and the Local switcher stays with no crews
 labels: bug
+issue: https://github.com/kirodotdev/KiroCrew/issues/62433
 ---
 
 ## What
