@@ -34,6 +34,7 @@ from kiro_crew.mcp_dashboard_session_runs import (
     _run_session_revive,
     _run_session_run_queued,
     _run_session_send,
+    _run_session_set_backend,
     _run_session_set_color,
     _run_session_set_model,
     _run_session_set_note,
@@ -104,6 +105,12 @@ def _session_tools() -> tuple[Tool, ...]:
             run=_run_session_set_model,
             identity="strict",
             routes=("POST /api/session-control/set-model",),
+        ),
+        Tool(
+            **listed("session_set_backend"),
+            run=_run_session_set_backend,
+            identity="strict",
+            routes=("POST /api/session-control/set-backend",),
         ),
         Tool(
             **listed("session_reload"),

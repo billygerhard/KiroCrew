@@ -54,6 +54,7 @@ from kiro_crew.acp.types import (
 )
 from kiro_crew.agent import require_unchanged_derived_spec
 from kiro_crew.agent_sdk.backends import effort_config_option_levels, model_refusal_phrase
+from kiro_crew.agent_sdk.operator_backend_registry import switches_model_via_config_option
 from kiro_crew.effort import EFFORT_LEVELS
 from kiro_crew.platform.context import redact_log_via_context
 from kiro_crew.security import redact_credentials, redact_exfiltration_urls
@@ -292,7 +293,9 @@ async def set_model(self: AcpClient, model_id: str) -> None:
     # An advisory belongs to the request that emitted it.  A clean explicit
     # switch must not inherit the served-model attribution from startup.
     self._last_substitution_model = None
-    if self.backend in ACP_BACKENDS_MODEL_VIA_CONFIG_OPTION:
+    if self.backend in ACP_BACKENDS_MODEL_VIA_CONFIG_OPTION or switches_model_via_config_option(
+        self.backend, self._acp_config_options
+    ):
         model_id = await self._push_model_config_option(model_id, strict=True)
     else:
         await self._send_request(
@@ -1002,7 +1005,9 @@ async def _apply_startup_model(self: AcpClient) -> None:
     # resumed — would otherwise be read below as this dispatch's own
     # served model and misattribute the session.
     self._last_substitution_model = None
-    if self.backend in ACP_BACKENDS_MODEL_VIA_CONFIG_OPTION:
+    if self.backend in ACP_BACKENDS_MODEL_VIA_CONFIG_OPTION or switches_model_via_config_option(
+        self.backend, self._acp_config_options
+    ):
         sent = await self._push_model_config_option(self._model, strict=False)
         if not sent:
             # Every spelling refused: record the session as running the

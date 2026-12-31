@@ -1251,7 +1251,8 @@ What an extra does on a tick:
   errors are its own: consecutive ATTEMPTED failures of its primary (lifecycle)
   read are counted, a good read resets them, an unattempted skip moves nothing,
   and supplemental reads never count. At the watch's `max_provider_errors` it is
-  retired as `unreadable`. The target's lifetime and consecutive provider-error
+  retired as `unreadable`, unless the latest failure is `TRANSIENT` or
+  `RATE_LIMITED`, which says nothing about the extra. The target's lifetime and consecutive provider-error
   counts stay the target's; a failure of a shared document counts for every
   subject in it, the target included.
 - It wakes the session at most once for each end state: merged, closed unmerged,
@@ -1279,8 +1280,8 @@ What an extra does on a tick:
 Extras never end the watch and never change the target's completion rule. One set
 of budgets bounds everything: the runtime budget measured from arming
 (`DEFAULT_MONITOR_RUNTIME_SECS`), the agent-turn and token budgets, and
-`max_provider_errors` as a lifetime limit of the watch (`MAX_MONITOR_PROVIDER_ERRORS`
-at most); there is no separate probe budget. The runtime budget is awake time
+`max_provider_errors` as a limit on one unbroken failure streak (`MAX_MONITOR_PROVIDER_ERRORS`
+at most) that must also have lasted `MONITOR_PROVIDER_OUTAGE_FLOOR_SECS`; there is no separate probe budget. The runtime budget is awake time
 while the gateway runs, on a prompt loop's clock (`runtime_elapsed`).
 `keep_monitor_budget_awake` takes the watch's anchor when it is armed, and each
 `MonitorController.tick` of a running watch (through
@@ -1538,8 +1539,15 @@ keeps reaching the same conclusion.
 `decision.py` holds the **content** policy: did the subject change (its
 fingerprint against `last_wake_fingerprint`), is the budget spent
 (`monitor_budget_reason`), is this error retryable (`_provider_error_decision`
-against `_RETRYABLE_PROVIDER_ERRORS`). It takes the clock as a value through its
-`now` parameter and performs no IO at all. A failed supplemental read on an
+against `RETRYABLE_PROVIDER_ERRORS`). It takes the clock as a value through its
+`now` parameter and performs no IO at all.
+
+A retryable streak retires the watch only when it reaches `max_provider_errors`
+AND has lasted `MONITOR_PROVIDER_OUTAGE_FLOOR_SECS` (6 hours) since
+`provider_error_started_at` (`_provider_outage_tripped`). The count alone measures
+about 45 seconds, because retries start 15 seconds apart, so a short network drop
+ended every watch that polled during it. `provider_error_count` is a lifetime
+figure for display and stops nothing. A failed supplemental read on an
 otherwise readable subject goes through the same kind gate in
 `_supplemental_provider_error_decision`: only `TRANSIENT` and `RATE_LIMITED` are
 retried, under the same `max_provider_errors` budget, and every other kind stops

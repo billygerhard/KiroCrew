@@ -66,7 +66,13 @@ Unless you choose different limits, the monitor uses:
 | Runtime | 4 hours |
 | Completed agent turns | 0 (no limit) |
 | Reported aggregate input and output tokens | 250,000 |
-| Consecutive provider errors | 3 |
+| Consecutive provider errors | 3, over at least 6 hours |
+
+A provider that is offline, failing or rate limiting is retried, at most 5
+minutes apart, until a read succeeds. The provider-error limit ends the monitor
+only when the failures have also gone on for 6 hours without one good read. An
+error that retrying cannot fix, such as a refused sign-in or a missing pull
+request, ends it at once.
 
 The token cap applies only to usage reported by the model provider.
 `token_usage_known` tells you whether every completed turn included usage. The

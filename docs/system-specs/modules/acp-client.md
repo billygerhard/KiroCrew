@@ -7319,7 +7319,7 @@ an array element it cannot start and still create the session (goose 1.64.0,
 such a harness, both composers (`AcpClient._start_mount_check` and
 `AcpRuntime._start_mount_check`) start `acp/mcp_mount_check.py` as a background
 task. It asks gatewayd's `session-mounts` frame, for up to `MOUNT_WINDOW_SECS`
-(30 s), which of the session's broker stubs registered under its stub token. A stub
+(90 s), which of the session's broker stubs registered under its stub token. A stub
 still absent when the window closes gets a WARNING line, an SEL event
 (`mcp_session_mount_missing`: backend, session id, server names; never the token,
 an env value or a command line) and a FAILED row on the report with

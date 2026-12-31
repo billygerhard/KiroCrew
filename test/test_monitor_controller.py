@@ -34,6 +34,7 @@ from kiro_crew.monitoring import models as monitor_models
 from kiro_crew.monitoring.controller import MonitorController
 from kiro_crew.monitoring.github_pull_request import GitHubPullRequestProbeResult
 from kiro_crew.monitoring.models import (
+    MONITOR_PROVIDER_OUTAGE_FLOOR_SECS,
     MONITOR_STOP_COMPLETION_UNAVAILABLE,
     MonitorBudgets,
     MonitorCreationSurface,
@@ -231,6 +232,8 @@ async def test_non_actionable_decisions_persist_schedule_without_dispatch(
         result=_result(status),
         dispatch=lambda _loop, envelope: dispatched.append(envelope),
     )
+    if status is MonitorObservationStatus.SUCCESS:
+        loop.monitor.last_wake_reason_code = "review_ready"  # its one readiness wake is spent
 
     await controller.tick(loop, now=120.0)
 
@@ -800,7 +803,7 @@ async def test_a_shared_cooldown_skip_does_not_retire_a_healthy_watch(tmp_path):
         target="https://github.com/acme/widgets/pull/7",
         objective="review_ready",
         cadence_secs=60,
-        budgets=MonitorBudgets(max_runtime_secs=600, max_provider_errors=2),
+        budgets=MonitorBudgets(max_runtime_secs=100_000, max_provider_errors=2),
         now=100.0,
     )
     assert loop.monitor is not None
@@ -832,11 +835,14 @@ async def test_a_shared_cooldown_skip_does_not_retire_a_healthy_watch(tmp_path):
     assert loop.monitor.last_observation_reason_code == REASON_SHARED_COOLDOWN
 
     # A refusal the HOST gave still spends the budget, so the skip did not make a
-    # real outage survivable.
+    # day-long outage survivable.
     real = _result(MonitorObservationStatus.PROVIDER_ERROR)
-    for _ in range(budget):
+    for tick in range(budget):
         verdict = await service.apply_monitor_probe(
-            loop.id, real, now=200.0, config_generation=loop.monitor.config_generation
+            loop.id,
+            real,
+            now=200.0 + tick * MONITOR_PROVIDER_OUTAGE_FLOOR_SECS,
+            config_generation=loop.monitor.config_generation,
         )
     assert verdict.decision is MonitorDecision.STOP_BLOCKED
     assert loop.monitor.provider_error_count == budget
@@ -854,7 +860,7 @@ async def test_supplemental_provider_failures_advance_the_bounded_error_streak(t
         target="https://github.com/acme/widgets/pull/7",
         objective="review_ready",
         cadence_secs=60,
-        budgets=MonitorBudgets(max_runtime_secs=600, max_provider_errors=2),
+        budgets=MonitorBudgets(max_runtime_secs=100_000, max_provider_errors=2),
         now=100.0,
     )
     assert loop.monitor is not None
@@ -879,7 +885,7 @@ async def test_supplemental_provider_failures_advance_the_bounded_error_streak(t
     second = await service.apply_monitor_probe(
         loop.id,
         result,
-        now=121.0,
+        now=120.0 + MONITOR_PROVIDER_OUTAGE_FLOOR_SECS,
         config_generation=loop.monitor.config_generation,
     )
 
@@ -887,6 +893,46 @@ async def test_supplemental_provider_failures_advance_the_bounded_error_streak(t
     assert loop.monitor.provider_error_count == 2
     assert loop.monitor.consecutive_provider_errors == 2
     assert loop.monitor.outcome is MonitorOutcome.BLOCKED
+    service.stop()
+
+
+@pytest.mark.asyncio
+async def test_a_lost_network_link_does_not_retire_the_watch(tmp_path):
+    """Twenty minutes offline: the watch keeps retrying and wakes once GitHub answers."""
+    service = AutoNudgeService(base_dir=tmp_path, on_monitor_tick=AsyncMock())
+    loop = await service.add_monitor(
+        slot_key="chat-1",
+        kind="github_pull_request",
+        target="https://github.com/acme/widgets/pull/7",
+        objective="review_ready",
+        cadence_secs=300,
+        budgets=MonitorBudgets(max_runtime_secs=172_800),
+        now=100.0,
+    )
+    offline = _result(MonitorObservationStatus.PROVIDER_ERROR)
+    now, probes = 200.0, 0
+    while now < 200.0 + 1_200:
+        verdict = await service.apply_monitor_probe(
+            loop.id, offline, now=now, config_generation=loop.monitor.config_generation
+        )
+        assert verdict.decision is MonitorDecision.RETRY_PROVIDER
+        assert now < loop.monitor.next_probe_at <= now + 300
+        now, probes = loop.monitor.next_probe_at, probes + 1
+
+    assert probes > loop.monitor.budgets.max_provider_errors
+    assert loop.active and loop.monitor.outcome is None
+    assert loop.monitor.provider_error_started_at == 200.0
+
+    back = await service.apply_monitor_probe(
+        loop.id,
+        _result(MonitorObservationStatus.ACTIONABLE),
+        now=now,
+        config_generation=loop.monitor.config_generation,
+    )
+    assert back.decision is not MonitorDecision.STOP_BUDGET
+    assert loop.active and loop.monitor.outcome is None
+    assert loop.monitor.consecutive_provider_errors == 0
+    assert loop.monitor.provider_error_started_at == 0.0
     service.stop()
 
 

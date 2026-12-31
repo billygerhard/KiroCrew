@@ -387,10 +387,37 @@ async def test_babysit_actionable_fingerprint_wakes_once_across_restart(monitor_
 
 
 @pytest.mark.asyncio
-async def test_babysit_success_stops_without_an_agent_turn(monitor_service):
+async def test_babysit_success_wakes_the_session_once(monitor_service):
     await _arm_via_session_consumer(monitor_service)
     loop = monitor_service.get_by_slot(_BINDING)
     assert loop is not None and loop.monitor is not None
+    provider = _Provider(
+        [
+            _probe_result(
+                MonitorObservationStatus.SUCCESS,
+                reason_code="review_ready",
+            )
+        ]
+    )
+    dispatch = AsyncMock(return_value=MonitorDispatchResult.DISPATCHED)
+    controller = MonitorController(
+        monitor_service, dispatch, providers={"github_pull_request": provider}
+    )
+
+    decision = await controller.tick(loop, now=loop.monitor.created_ts + 10)
+
+    assert decision.decision is MonitorDecision.WAKE_ACTIONABLE
+    dispatch.assert_awaited_once()
+    assert _inspection(monitor_service)["active"] is True
+    assert loop.monitor.last_wake_reason_code == "review_ready"
+
+
+@pytest.mark.asyncio
+async def test_babysit_success_already_announced_stops_without_another_turn(monitor_service):
+    await _arm_via_session_consumer(monitor_service)
+    loop = monitor_service.get_by_slot(_BINDING)
+    assert loop is not None and loop.monitor is not None
+    loop.monitor.last_wake_reason_code = "review_ready"  # its one readiness wake is spent
     provider = _Provider(
         [
             _probe_result(

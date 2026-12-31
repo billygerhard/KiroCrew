@@ -52,8 +52,11 @@ from kiro_crew.mcp_gateway.mount_query import (
 
 logger = logging.getLogger(__name__)
 
-#: How long after the session exists a stub may take to reach the broker.
-MOUNT_WINDOW_SECS = 30.0
+#: How long after the session exists a stub may take to reach the broker. The
+#: Claude seats let a server take 90 s to start (their ``MCP_TIMEOUT``), and on a
+#: busy Mac one took more than 30 s and then worked: a shorter window here would
+#: call a server failed that is still starting.
+MOUNT_WINDOW_SECS = 90.0
 #: Pause between two asks inside the window.
 MOUNT_POLL_SECS = 2.0
 #: Slack on the ledger-start comparison, for clock steps between processes.

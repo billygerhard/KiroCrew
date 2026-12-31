@@ -57,6 +57,7 @@ async def test_stop_does_not_rewrite_an_existing_terminal_outcome(tmp_path):
         result=_result(MonitorObservationStatus.SUCCESS),
         dispatch=AsyncMock(),
     )
+    loop.monitor.last_wake_reason_code = "review_ready"  # its one readiness wake is spent
     await controller.tick(loop, now=120.0)
 
     await service.stop_monitor(loop.id, now=125.0)

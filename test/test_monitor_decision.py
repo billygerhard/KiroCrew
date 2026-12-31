@@ -20,6 +20,7 @@ from kiro_crew.monitoring.models import (
     DEFAULT_MONITOR_STALL_MIN_SECS,
     DEFAULT_MONITOR_STALL_TICKS,
     MIN_MONITOR_CADENCE_SECS,
+    MONITOR_PROVIDER_OUTAGE_FLOOR_SECS,
     MONITOR_REVISION_KEY_SPACE,
     MONITOR_STOP_APPROVAL_STALL,
     MONITOR_STOP_PROVIDER_ERROR_BUDGET,
@@ -38,6 +39,10 @@ from kiro_crew.monitoring.models import (
     monitor_state_from_dict,
     monitor_state_to_dict,
 )
+
+#: A tick time, and a failure streak that began long enough before it to retire a watch.
+_NOW = 1_000_000.0
+_LONG_AGO = _NOW - MONITOR_PROVIDER_OUTAGE_FLOOR_SECS
 
 
 def _state(**changes: object) -> MonitorState:
@@ -143,34 +148,73 @@ def test_success_after_a_changed_head_can_reach_terminal_success() -> None:
     )
 
 
-def test_cumulative_provider_error_budget_is_a_hard_bound() -> None:
+def test_recovered_provider_errors_never_spend_the_budget() -> None:
+    """Blips a good read recovered from do not add up to a stop."""
     state = _state(
-        provider_error_count=3,
+        provider_error_count=50,
         consecutive_provider_errors=0,
         budgets=MonitorBudgets(max_provider_errors=3),
     )
 
-    assert monitor_budget_reason(state, now=1_100.0) == "provider_error_budget"
+    assert monitor_budget_reason(state, now=1_100.0) == ""
 
 
 @pytest.mark.parametrize(
-    ("error", "consecutive_errors", "expected"),
+    ("errors", "lasted", "expected"),
     [
-        (ProviderErrorKind.TRANSIENT, 0, MonitorDecision.RETRY_PROVIDER),
-        (ProviderErrorKind.RATE_LIMITED, 1, MonitorDecision.RETRY_PROVIDER),
-        (ProviderErrorKind.TRANSIENT, 2, MonitorDecision.STOP_BLOCKED),
-        (ProviderErrorKind.AUTHENTICATION, 0, MonitorDecision.STOP_BLOCKED),
-        (ProviderErrorKind.AUTHORIZATION, 0, MonitorDecision.STOP_BLOCKED),
-        (ProviderErrorKind.NOT_FOUND, 0, MonitorDecision.STOP_BLOCKED),
-        (ProviderErrorKind.SETUP, 0, MonitorDecision.STOP_BLOCKED),
+        (3, MONITOR_PROVIDER_OUTAGE_FLOOR_SECS - 1, ""),
+        (2, MONITOR_PROVIDER_OUTAGE_FLOOR_SECS, ""),
+        (3, MONITOR_PROVIDER_OUTAGE_FLOOR_SECS, "provider_error_budget"),
+    ],
+)
+def test_provider_error_budget_needs_the_count_and_the_time(errors, lasted, expected) -> None:
+    state = _state(
+        consecutive_provider_errors=errors,
+        provider_error_started_at=1_000.0,
+        budgets=MonitorBudgets(max_runtime_secs=100_000, max_provider_errors=3),
+    )
+
+    assert monitor_budget_reason(state, now=1_000.0 + lasted) == expected
+
+
+def test_an_error_streak_saved_without_its_start_does_not_stop() -> None:
+    """A record from before the field existed starts its clock on the next failure."""
+    raw = monitor_state_to_dict(
+        _state(
+            consecutive_provider_errors=9,
+            provider_error_started_at=1_000.0,
+            budgets=MonitorBudgets(max_runtime_secs=100_000, max_provider_errors=3),
+        )
+    )
+    raw.pop("provider_error_started_at")
+    restored = monitor_state_from_dict(raw)
+
+    assert restored.provider_error_started_at == 0.0
+    assert monitor_budget_reason(restored, now=90_000.0) == ""
+
+
+@pytest.mark.parametrize(
+    ("error", "consecutive_errors", "started_at", "expected"),
+    [
+        (ProviderErrorKind.TRANSIENT, 0, 0.0, MonitorDecision.RETRY_PROVIDER),
+        (ProviderErrorKind.RATE_LIMITED, 1, _LONG_AGO, MonitorDecision.RETRY_PROVIDER),
+        # A short outage: many failures, but only 100 seconds of them.
+        (ProviderErrorKind.TRANSIENT, 9, _NOW - 100.0, MonitorDecision.RETRY_PROVIDER),
+        (ProviderErrorKind.RATE_LIMITED, 9, _NOW - 100.0, MonitorDecision.RETRY_PROVIDER),
+        (ProviderErrorKind.TRANSIENT, 2, _LONG_AGO, MonitorDecision.STOP_BLOCKED),
+        (ProviderErrorKind.AUTHENTICATION, 0, 0.0, MonitorDecision.STOP_BLOCKED),
+        (ProviderErrorKind.AUTHORIZATION, 0, 0.0, MonitorDecision.STOP_BLOCKED),
+        (ProviderErrorKind.NOT_FOUND, 0, 0.0, MonitorDecision.STOP_BLOCKED),
+        (ProviderErrorKind.SETUP, 0, 0.0, MonitorDecision.STOP_BLOCKED),
     ],
 )
 def test_provider_failures_never_buy_a_model_turn(
     error: ProviderErrorKind,
     consecutive_errors: int,
+    started_at: float,
     expected: MonitorDecision,
 ) -> None:
-    """Transient failures back off; deterministic or repeated failures stop."""
+    """Transient failures back off; deterministic or long-lasting failures stop."""
     observation = MonitorObservation(
         "",
         MonitorObservationStatus.PROVIDER_ERROR,
@@ -180,11 +224,13 @@ def test_provider_failures_never_buy_a_model_turn(
     assert (
         decide_monitor(
             _state(
+                created_ts=_NOW - 100.0,
                 consecutive_provider_errors=consecutive_errors,
+                provider_error_started_at=started_at,
                 budgets=MonitorBudgets(max_provider_errors=3),
             ),
             observation,
-            now=1_100.0,
+            now=_NOW,
         ).decision
         is expected
     )
@@ -241,18 +287,23 @@ def test_supplemental_error_kind_gates_retry(
 def test_supplemental_retryable_error_still_stops_at_budget(
     error: ProviderErrorKind,
 ) -> None:
-    """The retryable gate does not lift the budget: the last retry still stops."""
+    """The retryable gate does not lift the budget: a long enough streak still stops."""
     observation = MonitorObservation(
         "pending-a",
         MonitorObservationStatus.PENDING,
         supplemental_provider_error=error,
     )
     state = _state(
+        created_ts=_NOW - 100.0,
         last_fingerprint="pending-a",
         consecutive_provider_errors=2,
+        provider_error_started_at=_LONG_AGO,
         budgets=MonitorBudgets(max_provider_errors=3),
     )
-    assert decide_monitor(state, observation, now=1_100.0).decision is MonitorDecision.STOP_BLOCKED
+    assert decide_monitor(state, observation, now=_NOW).decision is MonitorDecision.STOP_BLOCKED
+
+    state.provider_error_started_at = _NOW - 100.0
+    assert decide_monitor(state, observation, now=_NOW).decision is MonitorDecision.RETRY_PROVIDER
 
 
 @pytest.mark.parametrize(
@@ -520,26 +571,28 @@ class TestAnUnattemptedProbeNeverPredictsRetirement:
 
     def test_a_skip_one_error_short_of_the_ceiling_retries_instead(self) -> None:
         state = _state(
+            created_ts=_NOW - 100.0,
             consecutive_provider_errors=2,
+            provider_error_started_at=_LONG_AGO,
             budgets=MonitorBudgets(max_provider_errors=3),
         )
 
         assert (
-            decide_monitor(state, self._skip(), now=1_100.0).decision
-            is MonitorDecision.RETRY_PROVIDER
+            decide_monitor(state, self._skip(), now=_NOW).decision is MonitorDecision.RETRY_PROVIDER
         )
 
     def test_the_same_observation_with_a_real_reason_still_retires(self) -> None:
         """The differential is the pin: without it the first test passes on a
         decision that stopped distinguishing the two."""
         state = _state(
+            created_ts=_NOW - 100.0,
             consecutive_provider_errors=2,
+            provider_error_started_at=_LONG_AGO,
             budgets=MonitorBudgets(max_provider_errors=3),
         )
 
         assert (
-            decide_monitor(state, self._real(), now=1_100.0).decision
-            is MonitorDecision.STOP_BLOCKED
+            decide_monitor(state, self._real(), now=_NOW).decision is MonitorDecision.STOP_BLOCKED
         )
 
     def test_a_budget_the_watch_really_spent_still_stops_a_skip(self) -> None:
@@ -548,14 +601,14 @@ class TestAnUnattemptedProbeNeverPredictsRetirement:
         fix would make a shared cooldown a way to outlive the ceiling forever.
         """
         state = _state(
-            provider_error_count=3,
+            created_ts=_NOW - 100.0,
+            consecutive_provider_errors=3,
+            provider_error_started_at=_LONG_AGO,
             budgets=MonitorBudgets(max_provider_errors=3),
         )
 
-        assert monitor_budget_reason(state, now=1_100.0) == MONITOR_STOP_PROVIDER_ERROR_BUDGET
-        assert (
-            decide_monitor(state, self._skip(), now=1_100.0).decision is MonitorDecision.STOP_BUDGET
-        )
+        assert monitor_budget_reason(state, now=_NOW) == MONITOR_STOP_PROVIDER_ERROR_BUDGET
+        assert decide_monitor(state, self._skip(), now=_NOW).decision is MonitorDecision.STOP_BUDGET
 
     def test_a_skip_on_a_non_retryable_kind_is_still_blocked(self) -> None:
         """The kind gate runs FIRST and stays first: an unattempted probe that
@@ -878,7 +931,7 @@ class TestTheStallStreak:
         records, would be a cap wearing a new field: the reader could not tell
         which of the three happened, and the three have different remedies.
         """
-        converged = _state(last_fingerprint="red-1")
+        converged = _state(last_fingerprint="red-1", last_wake_reason_code="review_ready")
         assert (
             decide_monitor(
                 converged,
@@ -1222,10 +1275,15 @@ class TestWakeOnTerminal:
         ).decision
         assert merged_after is MonitorDecision.WAKE_ACTIONABLE
 
-    def test_default_off_review_ready_still_stops(self) -> None:
-        """Control: without the opt-in, review_ready stops exactly as before."""
-        decision = decide_monitor(_state(), self._review_ready(), now=1_100.0).decision
-        assert decision is MonitorDecision.STOP_SUCCESS
+    @pytest.mark.parametrize("before", ["", "checks_failed"])
+    def test_default_off_review_ready_wakes_once_then_stops(self, before: str) -> None:
+        """Readiness is what the watch was armed for: it is announced, then the watch ends."""
+        state = _state(last_wake_reason_code=before)
+        first = decide_monitor(state, self._review_ready(), now=1_100.0).decision
+        assert first is MonitorDecision.WAKE_ACTIONABLE
+        state.last_wake_reason_code = "review_ready"
+        after = decide_monitor(state, self._review_ready(), now=1_400.0).decision
+        assert after is MonitorDecision.STOP_SUCCESS
 
     def test_opt_in_does_not_hold_a_non_pr_terminal_success(self) -> None:
         """The hold is keyed on review_ready, not on SUCCESS.

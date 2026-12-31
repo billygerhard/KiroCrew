@@ -20,7 +20,7 @@ from kiro_crew.monitoring.models import (
     MONITOR_STOP_RUNTIME_BUDGET,
     MONITOR_STOP_TOKEN_BUDGET,
     MONITOR_STOP_VERDICT_STALL,
-    MonitorBudgets,
+    RETRYABLE_PROVIDER_ERRORS,
     MonitorDecision,
     MonitorObservation,
     MonitorObservationStatus,
@@ -31,10 +31,6 @@ from kiro_crew.monitoring.models import (
     ProviderErrorKind,
     monitor_condition_dedupe_key,
     monitor_dedupe_key_resets_on_revision,
-)
-
-_RETRYABLE_PROVIDER_ERRORS = frozenset(
-    {ProviderErrorKind.TRANSIENT, ProviderErrorKind.RATE_LIMITED}
 )
 
 #: The one decision a stall streak counts: the subject settled and the engine did
@@ -254,7 +250,7 @@ def _decide_effect(
     if monitor_budget_reason(state, now=now):
         return MonitorDecision.STOP_BUDGET
     if observation.status is MonitorObservationStatus.PROVIDER_ERROR:
-        return _provider_error_decision(state, observation, state.budgets)
+        return _provider_error_decision(state, observation, now=now)
     # A new head retires revision-scoped memory whatever this tick reports, so
     # the reset sits ABOVE the status branch. A force-push is usually first seen
     # as a PENDING tick, which records and returns; a reset in the actionable path
@@ -272,7 +268,7 @@ def _decide_effect(
         and observation.conditions
         and (
             observation.supplemental_provider_error is None
-            or observation.supplemental_provider_error in _RETRYABLE_PROVIDER_ERRORS
+            or observation.supplemental_provider_error in RETRYABLE_PROVIDER_ERRORS
         )
     ):
         # A pending subject names a condition only on the one tick an edge happened
@@ -285,7 +281,7 @@ def _decide_effect(
         return MonitorDecision.WAKE_ACTIONABLE
     if observation.supplemental_provider_error is not None:
         return _supplemental_provider_error_decision(
-            state, state.budgets, observation.supplemental_provider_error
+            state, observation.supplemental_provider_error, now=now
         )
     # Opt-in terminal wake. The subject an agent arms a watch for is usually the
     # merge, but the ordinary flow stops the watch at review_ready (a SUCCESS
@@ -326,6 +322,14 @@ def _decide_effect(
             return MonitorDecision.RECORD_ONLY
     if observation.status is MonitorObservationStatus.SUCCESS:
         if observation.head_changed:
+            return MonitorDecision.WAKE_ACTIONABLE
+        # Readiness is the event a pull request watch was armed for, and nothing
+        # else announces it: a subject that needs no review never passes through
+        # the PENDING checks-settled wake. Wake once, then stop on the next tick.
+        if (
+            observation.reason_code == _REVIEW_READY_REASON_CODE
+            and state.last_wake_reason_code != _REVIEW_READY_REASON_CODE
+        ):
             return MonitorDecision.WAKE_ACTIONABLE
         return MonitorDecision.STOP_SUCCESS
     if observation.fingerprint == state.last_fingerprint:
@@ -406,7 +410,7 @@ def _coalesce_actionable(
         # tell the owner nothing the last one did not.
         if observation.supplemental_provider_error is not None:
             return _supplemental_provider_error_decision(
-                state, state.budgets, observation.supplemental_provider_error
+                state, observation.supplemental_provider_error, now=now
             )
         return MonitorDecision.NO_CHANGE
 
@@ -560,13 +564,34 @@ def monitor_budget_reason(state: MonitorState, *, now: float) -> str:
     A ``max_agent_turns`` of zero means unlimited wakes, so the turn bound is
     skipped rather than compared. Comparing it would make the bound true of a
     monitor that has run no turns at all, retiring every watch on its first wake.
+
+    The provider-error bound reads the unbroken streak, never the lifetime
+    ``provider_error_count``: separate blips a good read recovered from say
+    nothing about whether the host is reachable now.
     """
     for reason, used, bound in _spend_bounds(state, now=now):
         if used >= bound:
             return reason
-    if state.provider_error_count >= state.budgets.max_provider_errors:
+    if _provider_outage_tripped(state, errors=state.consecutive_provider_errors, now=now):
         return MONITOR_STOP_PROVIDER_ERROR_BUDGET
     return ""
+
+
+def _provider_outage_tripped(state: MonitorState, *, errors: int, now: float) -> bool:
+    """Whether a streak of *errors* retryable failures has earned a retirement.
+
+    The count alone cannot decide: retries start 15 seconds apart, so three
+    failures measure about 45 seconds, and a short network drop would end every
+    watch that polled during it. The streak must also have lasted
+    ``MONITOR_PROVIDER_OUTAGE_FLOOR_SECS``. The runtime budget bounds the watch
+    until then.
+    """
+    started = state.provider_error_started_at
+    return (
+        errors >= state.budgets.max_provider_errors
+        and started > 0
+        and now - started >= models.MONITOR_PROVIDER_OUTAGE_FLOOR_SECS
+    )
 
 
 def monitor_budget_note(state: MonitorState, *, now: float, pct: int) -> str:
@@ -663,10 +688,11 @@ def monitor_supplemental_stop_reason(observation: MonitorObservation) -> str:
 def _provider_error_decision(
     state: MonitorState,
     observation: MonitorObservation,
-    budgets: MonitorBudgets,
+    *,
+    now: float,
 ) -> MonitorDecision:
     error = observation.provider_error
-    if error not in _RETRYABLE_PROVIDER_ERRORS:
+    if error not in RETRYABLE_PROVIDER_ERRORS:
         return MonitorDecision.STOP_BLOCKED
     if is_unattempted_probe(observation):
         # Both counting sites (``shadow.apply_monitor_probe`` and ``autonudge``)
@@ -675,15 +701,16 @@ def _provider_error_decision(
         # another scope's cooldown retires a watch that made no API call. A
         # budget really spent still stops the watch in ``monitor_budget_reason``.
         return MonitorDecision.RETRY_PROVIDER
-    if state.consecutive_provider_errors + 1 >= budgets.max_provider_errors:
+    if _provider_outage_tripped(state, errors=state.consecutive_provider_errors + 1, now=now):
         return MonitorDecision.STOP_BLOCKED
     return MonitorDecision.RETRY_PROVIDER
 
 
 def _supplemental_provider_error_decision(
     state: MonitorState,
-    budgets: MonitorBudgets,
     error: ProviderErrorKind,
+    *,
+    now: float,
 ) -> MonitorDecision:
     """Retry incomplete secondary evidence before retiring the readable target.
 
@@ -691,8 +718,8 @@ def _supplemental_provider_error_decision(
     secondary failure (auth, not-found, setup) stops immediately instead of
     burning retries until the provider-error budget runs out.
     """
-    if error not in _RETRYABLE_PROVIDER_ERRORS:
+    if error not in RETRYABLE_PROVIDER_ERRORS:
         return MonitorDecision.STOP_BLOCKED
-    if state.consecutive_provider_errors + 1 >= budgets.max_provider_errors:
+    if _provider_outage_tripped(state, errors=state.consecutive_provider_errors + 1, now=now):
         return MonitorDecision.STOP_BLOCKED
     return MonitorDecision.RETRY_PROVIDER

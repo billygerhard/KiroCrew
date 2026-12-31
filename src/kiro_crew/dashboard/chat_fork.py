@@ -1557,6 +1557,9 @@ async def fork_slot(
     # The block's awaits are the memory bind and ``seed`` (the start mode, so the
     # first frame shows it; Approve for me there saves a record); the transcript copy and its
     # save stay outside it, so other slots' frames wait at most that long.
+    # The backend pick is read with the model it belongs to (the model is that
+    # backend's id), before the bind below can suspend and let a switch split them.
+    fork_backend = slot.backend
     with state.suspend_slots_push():
         new_slot = state.get_or_create_slot(
             name=None,
@@ -1635,6 +1638,10 @@ async def fork_slot(
                 new_slot.agent_kind, new_slot.app_agent_owner = "template", ""
             if child_project is not None:  # Its own copy, kept as a picked folder is.
                 new_slot.project, new_slot._project_picked = child_project, True
+            new_slot.backend = fork_backend
+            from kiro_crew.members import note_session_backend_pick
+
+            note_session_backend_pick(new_slot.key, fork_backend)
             if stamp is not None:
                 stamp(new_slot)
             approval_news.tell_fork(slot, new_slot)

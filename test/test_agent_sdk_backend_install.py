@@ -1028,6 +1028,8 @@ class TestEndpointPayloadShape:
             assert set(row) == {
                 "id",
                 "policy_id",
+                # A harnesses.json backend's display name; empty for a builtin.
+                "label",
                 "selectable",
                 # A policy that denies every harness: the placeholder flag and its
                 # refusal, apart from ``selectable``.
@@ -1100,6 +1102,7 @@ class TestEndpointPayloadShape:
             # The config-file spelling, which is what the panel PATCHes.
             "id": "kas",
             "policy_id": "kas",
+            "label": "",
             # No policy denies every harness here.
             "policy_denied": False,
             "policy_refusal": "",

@@ -635,6 +635,17 @@ class AcpSessionProvider(LLMProvider):
     # teardown that leaves the process (``acp/session_provider_shared.py``).
     _shutdown_shared = _sp_shared.shutdown_shared
 
+    async def hand_off_runtime(self) -> "AcpRuntime | None":
+        """Stop owning a runtime sub-agents still run on; ``None`` when never owned.
+
+        :meth:`shutdown` then ends only this session (``session_handoff``)."""
+        if not self._owns_runtime:
+            return None
+        await self.release_runtime_lease()
+        self._owns_runtime = False
+        self._handle.keep_transcript = True
+        return self._runtime
+
     async def shutdown(self) -> None:
         """Destroy the session and optionally kill the runtime.
 

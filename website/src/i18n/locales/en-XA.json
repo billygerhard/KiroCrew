@@ -5690,6 +5690,14 @@
       "zoom_out": "[Žøøɱ øùţ ············]",
       "zoom_percent": "[{{percent}}% ··]"
     },
+    "backendSelector": {
+      "backend_name": "[Ɓàçķèñð: {{name}} ··············]",
+      "default_backend": "[Ðèƒàùĺţ ƀàçķèñð ··············]",
+      "backend_list": "[Ɓàçķèñð ĺìşţ ···········]",
+      "backend_list_unavailable": "[Ɓàçķèñð ĺìşţ ùñàṽàìĺàƀĺè ·················]",
+      "no_backends_registered": "[Ñø ƀàçķèñðş ŕèğìşţèŕèð ···············]",
+      "default": "[Ðèƒàùĺţ ···········]"
+    },
     "computerUseLive": {
       "reason_secure_field": "[Ĺìṽè ṽìèẁ þàùşèð: þàşşẁøŕð ƒìèĺð ················]",
       "reason_walk_incomplete": "[Ĺìṽè ṽìèẁ þàùşèð: ẁìñðøẁ ţøø ĺàŕğè ·················]",

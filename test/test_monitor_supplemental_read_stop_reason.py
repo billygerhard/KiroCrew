@@ -32,6 +32,7 @@ from kiro_crew.monitoring.github_pull_request import (
     GitHubPullRequestProvider,
 )
 from kiro_crew.monitoring.models import (
+    MONITOR_PROVIDER_OUTAGE_FLOOR_SECS,
     MonitorBudgets,
     MonitorDecision,
     MonitorOutcome,
@@ -78,7 +79,7 @@ async def test_live_stop_on_a_failed_checks_read_names_the_failure(
         target=PR,
         objective="review_ready",
         cadence_secs=60,
-        budgets=MonitorBudgets(max_runtime_secs=6_000, max_provider_errors=MAX_PROVIDER_ERRORS),
+        budgets=MonitorBudgets(max_runtime_secs=100_000, max_provider_errors=MAX_PROVIDER_ERRORS),
         now=100.0,
     )
     controller = MonitorController(
@@ -88,8 +89,9 @@ async def test_live_stop_on_a_failed_checks_read_names_the_failure(
         clock=lambda: 130.0,
     )
     try:
+        step = MONITOR_PROVIDER_OUTAGE_FLOOR_SECS / 2
         decisions = [
-            (await controller.tick(loop, now=200.0 + 100.0 * i)).decision for i in range(ticks)
+            (await controller.tick(loop, now=200.0 + step * i)).decision for i in range(ticks)
         ]
         state = loop.monitor
         assert decisions[-1] is MonitorDecision.STOP_BLOCKED

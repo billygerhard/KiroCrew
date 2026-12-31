@@ -10,8 +10,8 @@ and a patch of the method on the class or on an instance reaches every caller.
 Instance fields written: ``_between_turn_credits``, ``_codex_compaction_pending``,
 ``_compaction_failed_at``, ``_mcp_notifications``, ``last_compaction_transient``.
 
-Instance fields read: ``_model``, ``_native_compaction_states``, ``_resolved_model_id``,
-``last_prompt_stats``, ``memory_mode``.
+Instance fields read: ``_acp_backend``, ``_model``, ``_native_compaction_states``,
+``_resolved_model_id``, ``last_prompt_stats``, ``memory_mode``.
 
 The stale compaction-status state is read and resolved through
 :mod:`kiro_crew.acp.stale_compaction`, which owns those fields, and a native
@@ -26,7 +26,7 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from kiro_crew import platform_compat
-from kiro_crew.acp import compaction_summary
+from kiro_crew.acp import compaction_summary, seat_rate_limits
 from kiro_crew.acp._dispatch import (
     NATIVE_COMPACTION_CANCELLED,
     add_credits,
@@ -101,6 +101,8 @@ def _track_usage_update(self: AcpClient, msg: JsonRpcMessage) -> None:
             self.last_prompt_stats.apply_cost_cumulative(cost)
         if (model := parse_usage_model(update)) is not None:
             self.last_prompt_stats.answered_by = model
+        # Plan usage (claude seam): feeds the seat picker without a /usage probe.
+        seat_rate_limits.record(getattr(self, "_acp_backend", None), update)
     elif kind == UPDATE_CONFIG_OPTION:
         self._handle_config_option_update(msg)
     elif kind and kind not in KNOWN_SESSION_UPDATES:

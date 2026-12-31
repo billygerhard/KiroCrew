@@ -1176,6 +1176,9 @@ async def _update_unserialized(
                 # the loop ended. A FINISHED stop is kept for one more reason:
                 # its reason is what refuses the revival, so "manual" over it
                 # would hand Play back on a loop with nothing to resume.
+                # The pause still counts: a loop a spent limit stopped no longer
+                # comes back by itself (``limit_resume``).
+                loop.failed_on_spent_limit = False
                 logger.info(
                     "AutoNudge: loop %s keeps its %s stop on reasonless inactive update",
                     loop.id,
@@ -1236,6 +1239,7 @@ async def _update_unserialized(
                         # about a PAST run, and a revival starts a fresh one.
                         loop.consecutive_start_failures = 0
                         loop.consecutive_failed_cycles = 0
+                        loop.failed_on_spent_limit = False
                         # The user's resume resets only the counter behind a SPENT
                         # bound: a spent cap zeroes ``cycle_count``, a spent time
                         # budget re-anchors ``created_ts`` (the budget clock), or

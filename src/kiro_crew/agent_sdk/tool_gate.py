@@ -38,7 +38,10 @@ adapter honoured the mode. A ``bypassPermissions`` already sitting in a user's o
 stripped, so the precondition this mechanism would need is not established.
 ``routing_verdict`` reports that honestly as INDETERMINATE -- what is scoped is
 whether a non-ROUTED verdict REFUSES, not whether it is told truthfully. Widening the scope
-means implementing a mechanism, not editing an allowlist.
+means implementing a mechanism, not editing an allowlist. ``NATIVE_ASK`` is declared on
+the same terms, but its child still gets the OS credential mask
+(:data:`CREDENTIAL_MASKED_ROUTINGS`), because which question a set answers -- "refuse?"
+or "mask?" -- is not the same question.
 
 ``VERIFIED_SEEDED_SETTINGS`` is what closes that read-back gap for one harness
 rather than in general: the client supplies the required setting as the session
@@ -71,6 +74,7 @@ from kiro_crew.agent_sdk.backends import (
     ACP_BACKEND_OPENCODE,
     ACP_BACKEND_PI,
     ACP_BACKEND_STRANDS,
+    ACP_BACKENDS_BUILTIN,
     Readback,
     Routing,
     gate_probe_command_for,
@@ -79,6 +83,7 @@ from kiro_crew.agent_sdk.backends import (
     permission_setting_for,
     routing_for,
 )
+from kiro_crew.agent_sdk.capability_inheritance import capability_source
 
 logger = logging.getLogger(__name__)
 
@@ -89,20 +94,10 @@ logger = logging.getLogger(__name__)
 #: adding a mechanism here without implementing it would assert a guarantee
 #: nothing performs.
 #:
-#: KNOWN SEAM GAP, recorded here because this is where a reader meets it.
-#: :func:`is_enforced` reads this set to answer TWO different questions: "does a
-#: non-ROUTED verdict refuse this session?" and, through
-#: :func:`adapter_hidden_credential_dirs`, "does this harness get the OS credential
-#: mask?". Those are not the same question. The mask compensates for a harness whose
-#: passive READS bypass the gate, which is a property of the harness, not of whether
-#: its routing verdict is capable of refusing. They agree for every harness carried
-#: today, so nothing is wrong now and nothing here is a workaround -- but a harness
-#: that needs the mask while declaring a mechanism that cannot refuse would get
-#: neither, and one that refuses without doing passive reads would carry a mask it
-#: does not need. Splitting them is a change to a security control and belongs in its
-#: own change; tracked at
-#: docs/system-specs/modules/harness-onboarding.md#worked-example-the-deepseek-harness,
-#: which records the run that surfaced it.
+#: This set answers "does a non-ROUTED verdict refuse this session?" only. Whether a
+#: harness gets the OS credential mask is :data:`CREDENTIAL_MASKED_ROUTINGS`: the
+#: mask compensates for a harness whose passive READS bypass the gate, which is a
+#: property of the harness, not of whether its routing verdict can refuse.
 ENFORCED_ROUTINGS: frozenset = frozenset(
     {
         Routing.SESSION_CONFIG,
@@ -110,6 +105,18 @@ ENFORCED_ROUTINGS: frozenset = frozenset(
         Routing.VERIFIED_GATE_EXTENSION,
     }
 )
+
+#: Routing mechanisms whose child is spawned under the OS credential mask.
+#:
+#: Every enforced routing, plus ``NATIVE_ASK``: a declared routing that never
+#: refuses a session, whose harness approves some calls itself (reads among them),
+#: so the mask is the only thing between those calls and the credential homes. The
+#: mask follows from it: :func:`adapter_hidden_credential_dirs`,
+#: :func:`adapter_expose_files`, the sandbox-floor refusal (a masked harness is
+#: never spawned where the mask would not apply), the ``agent.harness_sandbox``
+#: floor, and the per-chat MCP and agent-socket paths a masked child needs because
+#: it cannot read the gateway's secret.
+CREDENTIAL_MASKED_ROUTINGS: frozenset = ENFORCED_ROUTINGS | frozenset({Routing.NATIVE_ASK})
 
 #: What is NOT consulted when a harness's tool calls bypass the gate. Named in
 #: full in the refusal, because "bypasses the security gate" does not tell an
@@ -340,16 +347,16 @@ def adapter_hidden_credential_dirs(backend: str) -> tuple:
     comes back read-only through :func:`adapter_expose_files`, so a forwarded agent
     can still verify the host.
 
-    Empty for a harness this core does not enforce, so the first-class path and
-    every unenforced harness keep byte-identical sandbox arguments. Returns
-    ABSOLUTE paths: ``sandbox.wrap_argv`` runs ``os.path.abspath`` over what it is
+    Empty for a harness outside :data:`CREDENTIAL_MASKED_ROUTINGS`, so the
+    first-class path and every unmasked harness keep byte-identical sandbox
+    arguments. Returns ABSOLUTE paths: ``sandbox.wrap_argv`` runs ``os.path.abspath`` over what it is
     handed, which would resolve a bare ``.aws`` against the CWD and silently deny
     nothing. File leaves are fine to pass -- the Linux launcher classifies each
     entry with its own ``isfile``/``isdir``, and the macOS profile emits both a
     ``subpath`` and a ``literal`` deny for each one, so a plain file is covered
     without depending on how Seatbelt treats a subpath over a non-directory.
     """
-    if not is_enforced(backend):
+    if not masks_credentials(backend):
         return ()
     # Imported here rather than at module scope: this is a LEAF that
     # ``acp/client.py`` imports at import time, and security.py is a large module
@@ -422,10 +429,11 @@ def adapter_expose_files(backend: str, hidden: tuple) -> tuple:
     just this spawn. A default parameter would leave that failure one forgotten
     argument away, so the type system asks for the resolved mask instead.
 
-    Empty for a harness this core does not enforce, so the first-class path and
-    every unenforced harness keep byte-identical sandbox arguments.
+    Empty for a harness outside :data:`CREDENTIAL_MASKED_ROUTINGS`, so the
+    first-class path and every unmasked harness keep byte-identical sandbox
+    arguments.
     """
-    if not is_enforced(backend):
+    if not masks_credentials(backend):
         return ()
     # CONTAINED, not trusted. A re-exposure is the one thing this table can ask for
     # that OPENS a path, and the mask is what makes it a narrowing: a leaf that sits
@@ -480,6 +488,28 @@ def _sits_under_any(path: str, roots: tuple) -> bool:
     return False
 
 
+def _inherits_unmasked_start(backend: str) -> bool:
+    """Whether *backend* is a builtin's clone and that builtin starts without the mask.
+
+    The floor exists so an enforced harness is never WEAKER than the harnesses beside
+    it at the same tier. A descriptor that declares ``capabilities_from`` a builtin
+    runs that builtin's own adapter, and when the builtin itself is not enforced (the
+    ``claude`` builtin's ``SEEDED_SETTINGS`` routing) the builtin starts at ``off``
+    with no mask and no refusal. The descriptor still applies its own verified
+    ``session_config`` permission mode, so at ``off`` it is guarded at least as well
+    as the builtin it clones; refusing it would make the backend's behaviour depend
+    on the sandbox setting while the builtin's does not.
+
+    Only an explicit inheritance from a BUILTIN counts: a descriptor naming its own
+    capabilities (Antigravity, Strands) has no builtin whose answer it can take, and
+    a builtin that is itself enforced (codex) passes its refusal on unchanged.
+    """
+    source = capability_source(backend)
+    if source == backend or source not in ACP_BACKENDS_BUILTIN:
+        return False
+    return not masks_credentials(source)
+
+
 def enforce_sandbox_floor(backend: str, mode: str) -> None:
     """Refuse an enforced adapter whose credential mask would never be applied.
 
@@ -500,6 +530,11 @@ def enforce_sandbox_floor(backend: str, mode: str) -> None:
 
     Returns for a harness this core does not enforce, so the first-class path and
     every unenforced harness reach the spawn unchanged.
+
+    A registered backend that declares ``capabilities_from`` a builtin (a Claude seat
+    is ``claude``'s own adapter under another config dir) takes that builtin's answer
+    here, so its sandbox-off behaviour matches the builtin's: it is refused only where
+    the builtin would be. See :func:`_inherits_unmasked_start`.
 
     Native Windows has no Crew OS sandbox backend that can apply the mask. A harness
     on :data:`WINDOWS_MASK_STATE_FOLDERS` is masked there by the Windows harness mask
@@ -526,7 +561,7 @@ def sandbox_floor_refusal(backend: str, mode: str) -> str:
     choice every session start then refuses. Blocking -- the mask question can
     probe for a sandbox backend.
     """
-    if not is_enforced(backend):
+    if not masks_credentials(backend):
         return ""
     # Local import for the same reason as the mask builder: this is a leaf that
     # ``acp/client.py`` imports at import time.
@@ -538,6 +573,8 @@ def sandbox_floor_refusal(backend: str, mode: str) -> str:
     # and ``sandbox_allow_unsandboxed_exec`` opted in resolves to a non-``off`` tier,
     # passes that guard, and still spawns the adapter with its credential mask dropped.
     if credential_mask_applies(mode):
+        return ""
+    if _inherits_unmasked_start(backend):
         return ""
     # Platform copy only: the verdict above already decided the session cannot
     # start. Recommending standard/strict is advice that cannot succeed on native
@@ -562,8 +599,8 @@ def sandbox_floor_refusal(backend: str, mode: str) -> str:
             "a new session.".format(label_for(backend))
         )
     return (
-        "{} routes tool calls through an enforced permission route whose "
-        "compensating control is an OS-level credential mask, but this session would "
+        "{} approves some tool calls without asking Kiro Crew, and the compensating "
+        "control for those calls is an OS-level credential mask, but this session would "
         "spawn it unsandboxed -- either agent.sandbox is 'off', or no sandbox backend "
         "is available and agent.sandbox_allow_unsandboxed_exec is set -- so the mask "
         "is never applied and the adapter's credential reads are unfenced. Set "
@@ -703,20 +740,38 @@ _FLOOR_WARNED: set[tuple[str, str]] = set()
 
 
 def harness_sandbox_mode(backend: str, mode: str, floors: object) -> str:
-    """The tier a session of *backend* starts at: *mode* raised to its ``agent.harness_sandbox`` floor.
+    """The tier a session of *backend* starts at: *mode* raised to its floors.
 
-    The floor only raises: ``auto`` lifts ``off`` to the standard tier and ``strict``
-    lifts ``off`` or ``auto`` to strict, ranked on the governance ``sandbox`` scale as
-    the ``sandbox.min_level`` clamp ranks them (that clamp still applies at the wrap).
-    It is read for an enforced harness only, the ones :func:`enforce_sandbox_floor`
+    Two floors, both only raising. The ``agent.harness_sandbox`` entry: ``auto`` lifts
+    ``off`` to the standard tier and ``strict`` lifts ``off`` or ``auto`` to strict,
+    ranked on the governance ``sandbox`` scale as the ``sandbox.min_level`` clamp ranks
+    them (that clamp still applies at the wrap). It is read for a credential-masked
+    harness only (:func:`masks_credentials`), the ones :func:`enforce_sandbox_floor`
     refuses unwrapped; any other harness, and an entry holding any other value, keeps
-    *mode*.
+    *mode*. Then the ``min_sandbox`` a ``harnesses.json`` descriptor declared, the
+    same value ``_resolve_spawn_plan`` raises the child to: applied here too, so a
+    surface that judges the harness before a session (and the factory that picks the
+    session's tier) reads the tier the spawn uses instead of refusing an enforced
+    descriptor the spawn would have masked.
 
     No I/O, so the caller that picks a session's backend resolves its tier ONCE: the
     credential-mask preflight and the wrap both read that one tier, and the preflight
     cannot pass on a tier the wrap does not apply.
     """
-    if not is_enforced(backend) or not isinstance(floors, dict):
+    from kiro_crew.agent_sdk.operator_backend_registry import registered_min_sandbox
+
+    tier = _harness_floor_mode(backend, mode, floors)
+    declared = registered_min_sandbox(backend)
+    if not declared:
+        return tier
+    from kiro_crew.sandbox_tiers import raise_sandbox_mode
+
+    return raise_sandbox_mode(tier, declared)
+
+
+def _harness_floor_mode(backend: str, mode: str, floors: object) -> str:
+    """*mode* raised to *backend*'s ``agent.harness_sandbox`` entry; see :func:`harness_sandbox_mode`."""
+    if not masks_credentials(backend) or not isinstance(floors, dict):
         return mode
     floor = floors.get(backend)
     if floor in (None, "", "off"):
@@ -747,8 +802,8 @@ def configured_harness_sandbox_mode(backend: str) -> str:
     from kiro_crew import sandbox
 
     mode = sandbox.configured_sandbox_mode()
-    if not is_enforced(backend):
-        return mode
+    if not masks_credentials(backend):
+        return harness_sandbox_mode(backend, mode, None)
     try:
         # Local import, as ``sandbox_tiers.configured_sandbox_mode`` does: this leaf must
         # not pull the config loader in at import time.
@@ -757,7 +812,7 @@ def configured_harness_sandbox_mode(backend: str) -> str:
         floors = KiroCrewConfig.load().agent.harness_sandbox
     except Exception:
         logger.warning("Could not read agent.harness_sandbox; no floor for %s", backend)
-        return mode
+        return harness_sandbox_mode(backend, mode, None)
     return harness_sandbox_mode(backend, mode, floors)
 
 
@@ -875,6 +930,19 @@ def routing_verdict(backend: str) -> tuple:
             "owns, and nothing reads back whether they took effect",
         )
 
+    if routing is Routing.NATIVE_ASK:
+        # Declared, not enforced, like SEEDED_SETTINGS: the harness asks in its own
+        # default mode, but it also approves some calls itself and Crew never sees
+        # those. Told truthfully; NATIVE_ASK is outside ENFORCED_ROUTINGS, so this
+        # verdict does not refuse. The credential mask still applies to its child
+        # (CREDENTIAL_MASKED_ROUTINGS).
+        return (
+            Verdict.INDETERMINATE,
+            "the harness asks before most tool calls in its own default mode, but it "
+            "approves some calls itself (read-only commands, its own allow rules) "
+            "without asking, and nothing reads back which",
+        )
+
     return (
         Verdict.INDETERMINATE,
         "Kiro Crew has not established how this harness routes tool calls",
@@ -884,6 +952,15 @@ def routing_verdict(backend: str) -> tuple:
 def is_enforced(backend: str) -> bool:
     """Whether a non-ROUTED verdict for *backend* refuses the session."""
     return routing_for(backend) in ENFORCED_ROUTINGS
+
+
+def masks_credentials(backend: str) -> bool:
+    """Whether *backend*'s child is spawned under the OS credential mask.
+
+    True for every enforced harness and for a declared ``NATIVE_ASK`` one; see
+    :data:`CREDENTIAL_MASKED_ROUTINGS`.
+    """
+    return routing_for(backend) in CREDENTIAL_MASKED_ROUTINGS
 
 
 def remediation_for(backend: str) -> str:
@@ -931,6 +1008,14 @@ def remediation_for(backend: str) -> str:
                 f"extension on its command line, and that nothing of your own "
                 f"{noun} named {probe!r}."
             )
+    if routing is Routing.NATIVE_ASK:
+        # What the operator controls: the harness's own allow rules and remembered
+        # approvals are exactly the calls it will run without asking Kiro Crew.
+        return (
+            f"Keep {label_for(backend)}'s own allow rules and remembered approvals "
+            f"empty, and never start it in its always-approve mode, so it asks Kiro "
+            f"Crew before every call it does not treat as read-only."
+        )
     return ""
 
 
@@ -1438,6 +1523,7 @@ def enforce_runtime_routing(
 __all__ = [
     "ADAPTER_EXPOSED_CREDENTIAL_LEAVES",
     "ADAPTER_OWN_CREDENTIAL_LEAVES",
+    "CREDENTIAL_MASKED_ROUTINGS",
     "ENFORCED_ROUTINGS",
     "HARNESS_SANDBOX_FLOORS",
     "UNENFORCED_CONTROLS",
@@ -1456,6 +1542,7 @@ __all__ = [
     "harness_sandbox_mode",
     "is_enforced",
     "label_for",
+    "masks_credentials",
     "remediation_for",
     "routing_verdict",
     "sandbox_floor_refusal",

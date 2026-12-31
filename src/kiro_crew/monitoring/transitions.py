@@ -68,9 +68,11 @@ def record_probe(state: MonitorState, result: MonitorProbeResult, *, now: float)
     elif provider_error is not None:
         state.provider_error_count += 1
         state.consecutive_provider_errors += 1
+        state.provider_error_started_at = state.provider_error_started_at or now
         state.last_provider_error = provider_error
     else:
         state.consecutive_provider_errors = 0
+        state.provider_error_started_at = 0.0
         state.last_provider_error = None
     if observation.status is not MonitorObservationStatus.PROVIDER_ERROR:
         state.last_observation = deepcopy(result.canonical)

@@ -127,6 +127,12 @@ never stands down this way)
 — is replaced by the new one; a loop you paused or stopped yourself is
 preserved.
 
+A loop that a spent usage limit stopped also comes back by itself: the next turn
+that completes in that chat, yours or one the seat failover sends, resumes it with
+its cycle count and time budget carried on. Pausing the stopped loop, or turning
+off "bring chats back" on the Claude Usage page, keeps it stopped. A loop stopped by
+other failures waits for you.
+
 When a gated loop's watched pull request merges or closes, the session gets one
 last turn that opens with the result (`[monitor finished] PR owner/repo#N merged
 at <ts>, head <sha>. This is the last wake; …`), and the loop stops after it.

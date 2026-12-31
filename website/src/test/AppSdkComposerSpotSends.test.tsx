@@ -202,10 +202,17 @@ describe('a startup component that draws beside send', () => {
     expect(writesSent()).toEqual([])
   })
 
+  it('cannot reopen a closed session for the person', async () => {
+    const { result } = sessionsStartup(true)
+    await act(async () => {})
+    await expect(result.current.resume('chat-9')).rejects.toThrow(/draws beside send/)
+    expect(writesSent()).toEqual([])
+  })
+
   it('reads send, decide and create as unavailable', async () => {
     const { result } = sessionsStartup(true)
     await waitFor(() => expect(result.current.can.send).toBe(false))
-    expect(result.current.can).toEqual({ sessions: true, send: false, decide: false, create: false })
+    expect(result.current.can).toEqual({ sessions: true, send: false, decide: false, create: false, resume: false })
   })
 })
 
@@ -223,7 +230,7 @@ describe('a startup component that does not draw beside send', () => {
   it('still decides an approval, creates a session and reads both as available', async () => {
     const { result } = sessionsStartup(false)
     const approval = await waitingApproval(result)
-    expect(result.current.can).toEqual({ sessions: true, send: true, decide: true, create: true })
+    expect(result.current.can).toEqual({ sessions: true, send: true, decide: true, create: true, resume: false })
     await act(async () => { await result.current.decide(approval, 'approve') })
     await act(async () => { await result.current.create() })
     expect(writesSent()).toEqual(['POST /api/chat/slots/chat-1/approve', 'POST /api/chat/slots'])

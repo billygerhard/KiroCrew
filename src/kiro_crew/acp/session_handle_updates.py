@@ -26,7 +26,7 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from kiro_crew import platform_compat
-from kiro_crew.acp import batch_guard, kas_approve_for_me, kas_steer_move
+from kiro_crew.acp import batch_guard, kas_approve_for_me, kas_steer_move, seat_rate_limits
 from kiro_crew.acp._dispatch import (
     MAX_ACTIVE_TOOL_CALLS,
     liveness_key,
@@ -432,6 +432,8 @@ def _handle_update_frame(self: AcpSessionHandle, msg: JsonRpcMessage) -> list[Ac
             self.last_prompt_stats.apply_cost_cumulative(cost)
         if (model := parse_usage_model(update)) is not None:
             self.last_prompt_stats.answered_by = model
+        # Plan usage (claude seam): feeds the seat picker without a /usage probe.
+        seat_rate_limits.record(getattr(self._runtime, "acp_backend", None), update)
         return []
 
     # config_option_update: ACP pushes updated configOptions (e.g. after

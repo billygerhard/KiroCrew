@@ -605,6 +605,47 @@ raised to the harness's `agent.harness_sandbox` floor
 sandbox off can still run one enforced harness sandboxed, with its mask, and
 first-run setup's `sandbox_blocked_backends` leaves that harness out.
 
+**A builtin's clone takes the builtin's floor.** A `harnesses.json` backend that
+declares `capabilities_from` a builtin runs that builtin's own adapter, so
+`enforce_sandbox_floor` answers it as it answers the builtin: a Claude seat
+(`capabilities_from: claude`) starts at `agent.sandbox: off` exactly as `claude`
+does, still under its own verified `session_config` permission mode. A clone of
+an enforced builtin (codex) inherits the refusal, and a descriptor that names
+its own `capabilities` has no builtin to inherit from and keeps the refusal
+(`agent_sdk/tool_gate.py`, `_inherits_unmasked_start`).
+
+**A `native_ask` descriptor is declared, not enforced, and still masked.** Its
+harness asks over `session/request_permission` in its own default mode, with
+nothing Crew applies or reads back (`Routing.NATIVE_ASK`). It carries the same
+trust as `claude`'s `SEEDED_SETTINGS`: outside `tool_gate.ENFORCED_ROUTINGS`, a
+`routing_verdict` of INDETERMINATE that never refuses the session. Unlike `claude`,
+its child runs under the OS credential mask: `NATIVE_ASK` is in
+`tool_gate.CREDENTIAL_MASKED_ROUTINGS`, so `adapter_hidden_credential_dirs`,
+`adapter_expose_files`, the sandbox-floor refusal, the `agent.harness_sandbox`
+floor, the per-chat MCP path and the agent-socket pickup all treat it as they
+treat an enforced harness. The descriptor must declare `min_sandbox` (`standard`
+or `strict`), may not carry `permission_config`, and is refused when a token in
+`argv`, `agent_args` or `model_args` turns the harness's prompts off
+(`always-approve`, `yolo`, `skip-permissions`, `bypass-permissions`, ...; the
+reason names the token's position, not its text). Every allow it is sent is its
+allow-once option (`answers_permission_once`), so an "always" never answers an
+allow-always option that would stop it asking. Registration adds a
+`ACP_BACKEND_PROMPT_COMMAND_ALLOWLIST` row (`compact`, `context`), checked on the
+shared-runtime prompt path as on `AcpClient`'s, so a prompt cannot run the
+harness's own always-approve command.
+
+Known gaps, measured on Grok Build 1.0.96 (`grok agent stdio`, ask mode): it asks
+for file writes (`edit`), shell commands it does not treat as read-only
+(`execute`), web fetches outside its built-in domain list (`fetch`) and MCP tool
+calls (`other`). It does NOT ask, and Crew never sees, its file reads and searches,
+the shell commands on its built-in read-only list (`ls`, `cat`, `echo`, `git
+status`, `grep`, and `mkdir` and `touch`, which write), its MCP tool lookup
+(`search_tool`), and any call an allow rule covers in its own `~/.grok/config.toml`,
+a project's `.grok/config.toml` or `.claude/settings.json`, or an "always allow"
+it remembered from its own terminal UI. A session started with `yoloMode` or
+`--always-approve` asks nothing. The credential mask is what bounds those calls'
+reach. Recorded frames: `test/fixtures/operator_harness_frames/grok/`.
+
 **A provider must declare:** whether it self-sandboxes and how that is detected,
 its nesting compatibility, its delegation predicate, and any additional paths its
 credentials occupy. An unknown provider defaults to *not* self-sandboxing.
@@ -753,6 +794,23 @@ context occupancy (`used`, `size`), which feeds the context meter rather than
 `TurnUsage`, and its captured `session/prompt` result carries no token counts.
 `ACP_BACKENDS_BILL_CREDITS` names the two of them that bill in credits, kiro-cli and
 KAS. Only their turns take a credit cap (`crew.max_credits`): the rest refuse one.
+
+A `harnesses.json` descriptor joins the set by declaring `turn_usage`, the shape
+its turns report usage in (`acp/harness/descriptor.py` `TURN_USAGE_SHAPES`, read by
+`acp/declared_turn_usage.py` on the shared-runtime prompt path). An unknown shape
+refuses the descriptor; omitting the field leaves the harness reporting none, as
+before. The one shape today:
+
+- `meta_usage` -- the `session/prompt` result's `_meta.usage`, turn-scoped:
+  `inputTokens` (which INCLUDES `cachedReadTokens`, so Crew subtracts the cached
+  reads and writes to keep the four `TurnUsage` counts disjoint), `outputTokens`,
+  `cachedReadTokens`, `cacheCreationTokens`, `modelCalls` (to `num_turns`) and
+  `costUsdTicks` in 1e-10 USD (to `cost_usd`). Measured on Grok Build 1.0.96
+  (`grok agent stdio`, `test/fixtures/operator_harness_frames/grok/turn-usage-live.jsonl`):
+  five recorded turns fit $2 / $0.50 / $6 per million uncached / cached / output
+  tokens exactly only with the cached reads counted inside `inputTokens`. Grok's
+  `_x.ai/session_notification` `turn_completed` repeats the same usage; Crew reads
+  the result only, so a turn is counted once.
 
 **A provider must declare:** its billing unit, its quota API (or none), how its
 token is discovered, and its unattributable-overhead model.

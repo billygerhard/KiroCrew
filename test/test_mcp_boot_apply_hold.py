@@ -214,3 +214,86 @@ async def test_an_eager_spawn_before_the_boot_apply_waits_for_it(tmp_path):
 async def test_a_start_with_no_hold_does_not_wait():
     """A process whose boot took no hold (or a test) starts at once."""
     assert await finished(live_manager.wait_for_boot_apply("x"), "the wait") is True
+
+
+@pytest.fixture
+def _held(monkeypatch):
+    monkeypatch.setattr(live_manager, "_BOOT_APPLY", None)
+    monkeypatch.setattr(live_manager, "OVERLAY_POLL_SECS", 0.01)
+    live_manager.hold_starts_until_boot_apply()
+
+
+@pytest.mark.asyncio
+async def test_a_seat_start_waits_for_its_own_agents_overlay_alone(tmp_path, _held):
+    """The rewrite writes one agent after another: a start waits for its own, not the last."""
+    (tmp_path / "genius-agent.json").write_text("{}")
+    wait = asyncio.create_task(live_manager.wait_for_agent_overlay(tmp_path, "conductor"))
+    await asyncio.sleep(0.05)
+    assert not wait.done()
+    (tmp_path / "conductor.json").write_text("{}")
+    await await_until(wait, what="the start of the conductor")
+    assert live_manager.boot_apply_pending(), "the apply is still running"
+
+
+@pytest.mark.asyncio
+async def test_an_agent_with_no_overlay_waits_until_the_hold_is_released(tmp_path, _held):
+    wait = asyncio.create_task(live_manager.wait_for_agent_overlay(tmp_path / "gone", "packaged"))
+    await asyncio.sleep(0.05)
+    assert not wait.done()
+    live_manager.release_boot_apply_hold()
+    await await_until(wait, what="the start of the packaged agent")
+
+
+@pytest.mark.asyncio
+async def test_an_overlay_wait_ends_at_the_holds_deadline(tmp_path, _held, monkeypatch):
+    monkeypatch.setattr(live_manager, "_BOOT_APPLY_DEADLINE", time.monotonic() + 0.05)
+    await await_until(
+        asyncio.create_task(live_manager.wait_for_agent_overlay(tmp_path, "conductor")),
+        what="the start past the deadline",
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("overlay, agent", [(None, "conductor"), ("dir", None), ("dir", "")])
+async def test_no_overlay_folder_or_no_agent_never_waits(tmp_path, _held, overlay, agent):
+    folder = overlay and tmp_path / overlay
+    await finished(live_manager.wait_for_agent_overlay(folder, agent), "the wait")
+
+
+@pytest.mark.asyncio
+async def test_an_overlay_is_not_waited_for_once_the_boot_apply_is_over(tmp_path, _held):
+    live_manager.release_boot_apply_hold()
+    await finished(live_manager.wait_for_agent_overlay(tmp_path, "conductor"), "the wait")
+
+
+@pytest.mark.asyncio
+async def test_a_seat_reads_its_stubs_after_the_overlay_is_written(tmp_path, _held, monkeypatch):
+    """kirocrew-apps#592: a loop's wake started a conductor while the overlays were being
+    written, and it ran without ``kirocrew-work`` for the life of its process."""
+    from kiro_crew.acp import runtime as setup
+    from kiro_crew.acp.runtime import AcpRuntime
+    from kiro_crew.agent_sdk.backends import ACP_BACKEND_CODEX
+
+    overlay = tmp_path / "agents"
+    seen: list[bool] = []
+
+    def _stubs(folder, agent, *args, **kwargs):
+        seen.append((overlay / f"{agent}.json").is_file())
+        raise RuntimeError("far enough")
+
+    monkeypatch.setattr(setup, "injection_server_names", lambda *a, **k: frozenset())
+    monkeypatch.setattr(setup, "pooled_session_servers", _stubs)
+    rt = AcpRuntime(work_dir=str(tmp_path), acp_backend=ACP_BACKEND_CODEX)
+    rt._mcp_gateway_overlay = overlay
+    start = asyncio.create_task(
+        rt._mirrored_session_mcp(
+            "conductor", work_dir=str(tmp_path), session_key="dashboard:chat-1", channel_id=""
+        )
+    )
+    await asyncio.sleep(0.05)
+    assert seen == [], "the stubs were read before they were written"
+    overlay.mkdir()
+    (overlay / "conductor.json").write_text("{}")
+    with pytest.raises(RuntimeError, match="far enough"):
+        await await_until(start, what="the start of the conductor")
+    assert seen == [True]

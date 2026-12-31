@@ -438,6 +438,36 @@ Where new work goes:
 - A new owner is also listed in `VOCABULARY_PATHS` and imported at the foot of
   `agent_sdk/backends.py`; `test_harness_parity.py` pins the two lists equal.
 
+A `harnesses.json` descriptor's `routing` is one of `agent_spec`, `session_config`
+(both enforced) or `native_ask` (declared, not enforced, but spawned under the OS
+credential mask with a required `min_sandbox`, answered allow-once, and with a prompt
+command allowlist row). `native_ask` is keyed positively on `Routing.NATIVE_ASK`
+(`tool_gate.masks_credentials`, `answers_permission_once`), never on the absence of
+another routing; the contract is in
+[agent-host-contract](agent-host-contract.md).
+
+A `harnesses.json` backend that launches a builtin's own adapter (a Claude seat is
+claude-agent-acp with its own `CLAUDE_CONFIG_DIR`) declares `capabilities_from` that
+builtin; a `session_family` of `claude-code` implies `claude`, and `"none"` opts out.
+At the foot of `agent_sdk/backends.py`, `agent_sdk/capability_inheritance.py`
+replaces each set with an `InheritingSet`: the same members, with an `in` that also
+admits an id inheriting from a member. This is still H6 opt-in: the operator names a
+builtin whose memberships were reviewed for that adapter, and no set gains a member
+by enumeration. Sets about launch, sign-in, or a confinement only the builtin's own
+driver builds are listed in `NOT_INHERITED` and answer by id. `ACP_BACKENDS_SIDE_READONLY`
+is one of them, because claude's Side Chat confinement is built by `AcpClient` and a
+descriptor runs on `AcpRuntime`. A seat's steer still needs claude's adapter floor
+(`steering_identity.takes_steering_request`).
+
+A descriptor that is not a builtin's clone declares `capabilities` instead: the
+measured names from `DESCRIPTOR_CAPABILITIES` (`crew_tools`, `member_tools`, `steer`,
+`compact`, `effort`, `model_switch`), each admitting it to the one set the runtime
+gate and the card both read. `side_chat_tools` is refused for the same reason
+`ACP_BACKENDS_SIDE_READONLY` is never inherited. Precedence is the explicit list,
+then `capabilities_from`, then inference from `mcp_delivery`: both deliveries pass
+Crew's array on `session/new`, so `crew_tools` holds, and `session_array` (the host
+reads that array) adds `member_tools`.
+
 ### pi: what its own channels can and cannot carry
 
 pi-acp drops the `session/new` MCP array, so pi joins

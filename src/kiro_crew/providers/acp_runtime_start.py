@@ -77,6 +77,7 @@ from kiro_crew.acp.types import (
 from kiro_crew.agent_sdk import host_auth
 from kiro_crew.agent_sdk.backends import ACP_BACKENDS_SHARED_RUNTIME_ONLY_FOR_CHATS
 from kiro_crew.agent_sdk.start_patience import patient_start
+from kiro_crew.agent_sdk.operator_backend_registry import is_registered_backend
 from kiro_crew.agent_sdk.tool_gate import (
     ADAPTER_EXPOSED_CREDENTIAL_LEAVES,
     adapter_expose_files,
@@ -1197,7 +1198,13 @@ async def _start_kiro_runtime_impl(
         handle = None
         resumed = False
         if resume_sid:
-            if self.is_kas_backend or self._client.backend in (ACP_BACKENDS_HARNESS_OWNED_SESSIONS):
+            if (
+                self.is_kas_backend
+                or self._client.backend in ACP_BACKENDS_HARNESS_OWNED_SESSIONS
+                # A harnesses.json host keeps its own session store; there is
+                # never a kiro transcript to stat, so resume it natively.
+                or is_registered_backend(self._client.backend)
+            ):
                 # Nothing local to stat. KAS locates the transcript itself
                 # from sessionId, and in remote-session mode there are no
                 # local files at all; a member of

@@ -4,6 +4,7 @@ import { useGuidePredicate } from '../guide/guidePredicates'
 import { markComposerResize } from '../utils/composerResize'
 import { ArrowUp, Loader2, RotateCw, Sparkles, CheckCircle, Lock, FolderOpen, GitBranch, GitCommitHorizontal, ClipboardList, Terminal, X, CloudOff } from 'lucide-react'
 import SketchDialog from './SketchDialog'
+import { ComposerBackendRegion } from './BackendSelector'
 import QuoteCard from '../pages/chat/QuoteCard'
 import CopyBranchButton from './CopyBranchButton'
 import ProjectAwsProfileStatus from './ProjectAwsProfile'
@@ -178,11 +179,9 @@ function ChatInput({
   agentLabel,
   agentIsInheritedDefault,
   agentMemory,
-  modelIsInheritedDefault,
-  modelIsAutoChosen, modelIsAgentSet,
-  modelIsJevRouted,
+  modelIsInheritedDefault, modelIsAutoChosen, modelIsAgentSet, modelIsJevRouted,
   harnessBackend,
-  agentSource,
+  agentSource, onSelectBackend, backendValue, backendDisabled,
   modelName,
   onAgentClick,
   agentBadge,
@@ -1750,7 +1749,7 @@ function ChatInput({
         !composerCollapsed &&
         (onProjectClick ||
           (sessionOnPeer && !!projectProp) ||
-          (onModelClick && modelName) ||
+          (onModelClick && modelName) || !!onSelectBackend ||
           // An app-contributed chip is reason enough to draw the shelf. Without
           // this the chip is silently invisible whenever no other pill happens
           // to be present — the control is declared, mounted and unreachable.
@@ -1872,6 +1871,7 @@ function ChatInput({
           {contextPct != null && (
             <ContextUsageControl contextPct={contextPct} contextUnknown={contextUnknown} contextUsedTokens={contextUsedTokens} contextWindowTokens={contextWindowTokens} derivePctFromUsed={derivePctFromUsed} showContextPct={showContextPct} showContextTokens={showContextTokens} shelfCompact={shelfCompact} modelName={modelName} cacheSlot={sessionOnPeer ? null : activeSlot} ctxPopoverOpen={ctxPopoverOpen} setCtxPopoverOpen={setCtxPopoverOpen} autoCompactThreshold={autoCompactThreshold} />
           )}
+          {onSelectBackend && <ComposerBackendRegion value={backendValue} onSelect={onSelectBackend} disabled={backendDisabled} />}
           {onModelClick && modelName && (
             <ModelChip modelName={modelName} harnessBackend={harnessBackend} modelIsJevRouted={modelIsJevRouted} modelIsInheritedDefault={modelIsInheritedDefault} modelIsAutoChosen={modelIsAutoChosen} modelIsAgentSet={modelIsAgentSet} reasoningEffort={reasoningEffort} effortIsDefault={effortIsDefault} effortNotOffered={effortNotOffered} hasEffort={hasEffort} isRunning={isRunning} shelfTiny={shelfTiny} composerControl={composerControl} modelChipPressedFromComposerRef={modelChipPressedFromComposerRef} onModelClick={onModelClick} />
           )}

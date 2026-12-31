@@ -789,8 +789,10 @@ def test_zero_agent_turns_still_lets_the_other_budgets_stop_the_watch() -> None:
 
     errors = _state()
     errors.agent_turns = 10_000
-    errors.provider_error_count = 3
-    assert monitor_budget_reason(errors, now=1_000.0) == "provider_error_budget"
+    errors.created_ts = 50_000.0
+    errors.consecutive_provider_errors = 3
+    errors.provider_error_started_at = 1_000.0
+    assert monitor_budget_reason(errors, now=50_000.0) == "provider_error_budget"
 
 
 @pytest.mark.asyncio

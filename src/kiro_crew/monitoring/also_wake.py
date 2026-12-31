@@ -20,6 +20,7 @@ from kiro_crew.monitoring.models import (
     ALSO_WAKE_KINDS,
     ALSO_WAKE_OPEN,
     MAX_MONITOR_ALSO_WAKE_ON,
+    RETRYABLE_PROVIDER_ERRORS,
     MonitorDecision,
     MonitorDispatchResult,
     MonitorObservationStatus,
@@ -93,7 +94,8 @@ def apply_also_wake_results(
     Only the primary (lifecycle) read counts: an attempted failure adds one to the
     extra's own streak, a good read resets it, an unattempted skip moves nothing,
     and a supplemental failure is ignored. At the watch's ``max_provider_errors``
-    the extra is retired as unreadable.
+    the extra is retired as unreadable, unless the latest failure is retryable (the
+    host is unreachable or rate limited), which says nothing about the extra.
     """
     for extra, result in results.items():
         entry = state.also_wake_state.get(extra)
@@ -106,7 +108,10 @@ def apply_also_wake_results(
             prior = entry.get("read_errors")
             errors = (prior if isinstance(prior, int) else 0) + 1
             entry["read_errors"] = errors
-            if errors >= state.budgets.max_provider_errors:
+            if (
+                errors >= state.budgets.max_provider_errors
+                and observation.provider_error not in RETRYABLE_PROVIDER_ERRORS
+            ):
                 entry.update(state="unreadable", at=now)
             continue
         entry["read_errors"] = 0

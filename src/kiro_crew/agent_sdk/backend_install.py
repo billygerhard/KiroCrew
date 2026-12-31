@@ -671,7 +671,7 @@ def _cached(backend: str) -> BackendInstallState | None:
 
 def _run_probe(backend: str) -> BackendInstallState:
     """One uncached run of *backend*'s probe; a failed one reads ``UNKNOWN``."""
-    probe = _PROBES.get(backend)
+    probe = _PROBES.get(backend) or _operator_probe(backend)
     if probe is None:
         logger.debug("no install probe for agent backend %r; reporting unknown", backend)
         return BackendInstallState(backend, _policy_id(backend), UNKNOWN)
@@ -684,6 +684,30 @@ def _run_probe(backend: str) -> BackendInstallState:
         # collapse into MISSING.
         logger.warning("agent backend install probe failed for %r", backend, exc_info=True)
         return BackendInstallState(backend, _policy_id(backend), UNKNOWN)
+
+
+def _operator_probe(backend: str) -> "Callable[[], BackendInstallState] | None":
+    """The probe for a ``harnesses.json`` backend, or ``None`` for any other id.
+
+    A descriptor is ready when its executable resolves, so ``spawn_run(backend=...)``
+    and ``session_set_backend`` refuse a seat whose wrapper is gone instead of
+    failing at cold start. No ``install_command``: the operator wrote the wrapper.
+    """
+    if backend in _PROBES or backend not in ACP_BACKENDS_KNOWN:
+        return None
+
+    def _probe() -> BackendInstallState:
+        found = acp_driver.operator_descriptor_executable(backend)
+        if found is None:
+            return BackendInstallState(backend, _policy_id(backend), UNKNOWN)
+        executable, resolves = found
+        if resolves:
+            return BackendInstallState(backend, _policy_id(backend), INSTALLED)
+        return BackendInstallState(
+            backend, _policy_id(backend), MISSING, missing_components=(executable,)
+        )
+
+    return _probe
 
 
 def probe_backend(backend: str) -> BackendInstallState:

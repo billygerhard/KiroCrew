@@ -7906,10 +7906,11 @@ checks the non-zero runtime/turn/token/provider-error budgets first, classifies 
 without a model turn, suppresses an unchanged observation, and permits
 `wake_actionable` only when the actionable fingerprint differs from the last
 acknowledged wake fingerprint. The defaults are 14,400 seconds, eight completed
-agent turns, 250,000 aggregate input/output tokens, and three cumulative
-provider errors. A successful probe resets retry backoff but does not refund the
-finite provider-error budget. Because that budget is finite and never refunded, it
-counts refusals the HOST gave this watch and nothing else: a tick that sent no
+agent turns, 250,000 aggregate input/output tokens, and three consecutive
+provider errors that have also lasted six hours (`MONITOR_PROVIDER_OUTAGE_FLOOR_SECS`).
+A successful probe resets the retry backoff and the streak; the cumulative count
+stays for display. The streak counts refusals the HOST gave this watch and nothing
+else: a tick that sent no
 request is a third outcome (`github_provider_errors.is_unattempted_probe`, marked
 by the `provider_rate_limited_shared` reason code a GitHub monitor sets when it
 declines its own probe on a shared `github:api` or `github:secondary` schedule) and

@@ -50,6 +50,7 @@ async def reset(
     forget_unused_start: bool = False,
     refuse_if: Callable[[], bool] | None = None,
     scope: Any | None = None,
+    keep_children: bool = False,
 ) -> bool:
     """Reset a live session while preserving its persistence entry.
 
@@ -76,6 +77,7 @@ async def reset(
             forget_unused_start=forget_unused_start,
             refuse_if=refuse_if,
             scope=opened,
+            keep_children=keep_children,
         )
 
 

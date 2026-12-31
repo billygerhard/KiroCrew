@@ -44,6 +44,19 @@ def _lifecycle(state: str) -> GitHubPullRequestProbeResult:
     return replace(result, canonical={**result.canonical, "state": state})
 
 
+def _missing() -> GitHubPullRequestProbeResult:
+    """A read GitHub refused for good, as for a mistyped pull request."""
+    failed = _failed_read()
+    return replace(
+        failed,
+        observation=replace(
+            failed.observation,
+            provider_error=ProviderErrorKind.NOT_FOUND,
+            reason_code="provider_not_found",
+        ),
+    )
+
+
 def _failed_read(*, unattempted: bool = False) -> GitHubPullRequestProbeResult:
     return GitHubPullRequestProbeResult(
         response=None,
@@ -216,7 +229,7 @@ async def test_a_closed_or_unreadable_extra_wakes_with_its_own_reason(
     tmp_path, end, reason, phrase
 ):
     dispatch = _Dispatch()
-    answers = {A: _pending(), B: _lifecycle("closed") if end == "closed" else _failed_read()}
+    answers = {A: _pending(), B: _lifecycle("closed") if end == "closed" else _missing()}
     service, loop, controller, _provider = await _arm(tmp_path, answers, dispatch)
 
     now = 200.0
@@ -246,6 +259,11 @@ async def test_an_extras_read_errors_count_only_attempted_consecutive_failures(t
     answers[B] = _failed_read(unattempted=True)
     await controller.tick(loop, now=400.0)
     assert entry()["read_errors"] == 2
+    # Past the limit, but the host was only unreachable: the extra stays open.
+    answers[B] = _failed_read()
+    await controller.tick(loop, now=430.0)
+    await controller.tick(loop, now=460.0)
+    assert (entry()["read_errors"], entry()["state"]) == (4, "open")
     answers[B] = _lifecycle("open")
     await controller.tick(loop, now=500.0)
     assert entry()["read_errors"] == 0
@@ -294,6 +312,7 @@ async def test_the_targets_stop_drops_an_undelivered_extra_end_state(tmp_path):
     service, loop, controller, _provider = await _arm(
         tmp_path, {A: merged, B: _lifecycle("merged")}, _Dispatch()
     )
+    loop.monitor.last_wake_reason_code = "review_ready"  # its one readiness wake is spent
 
     verdict = await controller.tick(loop, now=200.0)
 

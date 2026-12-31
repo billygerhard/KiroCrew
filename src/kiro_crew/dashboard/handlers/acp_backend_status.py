@@ -167,6 +167,75 @@ async def _deny_non_owner(
     )
 
 
+def _operator_label(backend: str) -> str:
+    from kiro_crew.agent_sdk.operator_backend_registry import (
+        is_registered_backend,
+        provider_label_for,
+    )
+
+    return provider_label_for(backend) if is_registered_backend(backend) else ""
+
+
+#: The sign-in note for a harnesses.json launcher of claude-agent-acp: it signs in
+#: like Claude Code, but in the config home its own launcher sets.
+_CLAUDE_LAUNCHER_REMEDY = (
+    "Signs in like Claude Code, in the CLAUDE_CONFIG_DIR its launcher sets "
+    "(run claude /login with that folder), then start a new chat."
+)
+
+
+def _sign_in_remedy(backend: str, declared: str) -> str:
+    """*declared*, or the launcher note for a backend inheriting claude's capabilities."""
+    from kiro_crew.agent_sdk.backends import ACP_BACKEND_CLAUDE
+    from kiro_crew.agent_sdk.capability_inheritance import capability_source, inherits_capabilities
+
+    if inherits_capabilities(backend) and capability_source(backend) == ACP_BACKEND_CLAUDE:
+        return _CLAUDE_LAUNCHER_REMEDY
+    return declared
+
+
+#: Card lines that depend on Crew's own MCP servers answering inside the session.
+_CREW_SERVER_LINES = ("crew_tools", "member_thread_tools")
+
+
+def _crew_servers_withheld_from_child(backend: str) -> bool:
+    """Whether a harnesses.json backend's child cannot run Crew's own MCP servers.
+
+    A ``session_config``-routed descriptor is an ENFORCED host: its child runs
+    under a credential mask that withholds the SEL trust root and the internal
+    API secret (``sandbox_leaves._CREW_CHILD_WITHHELD_LEAVES``), so an in-child
+    ``kirocrew mcp-core`` cannot attest the session and refuses every tool. Crew's
+    servers reach such a session only as MCP gateway stubs, which run outside the
+    mask. So the card's Crew-tool lines hold for it only when the gateway is on
+    and ``kirocrew-core`` (which ``kirocrew-dashboard`` follows) is stubbed.
+    """
+    from kiro_crew import acp_tool_gate
+    from kiro_crew.agent_sdk.operator_backend_registry import is_registered_backend
+    from kiro_crew.config.loader import KiroCrewConfig
+
+    if not is_registered_backend(backend):
+        return False
+    try:
+        if not acp_tool_gate.adapter_hidden_credential_dirs(backend):
+            return False
+        gateway = KiroCrewConfig.load().mcp_gateway
+    except Exception:  # noqa: BLE001 - an unreadable answer is not a claim either way
+        logger.debug("crew-server reach check failed for %s", backend, exc_info=True)
+        return False
+    return not (gateway.enabled and "kirocrew-core" in gateway.stub_servers)
+
+
+def _with_crew_server_reach(backend: str, card: Dict[str, Any]) -> Dict[str, Any]:
+    """*card* with its Crew-tool lines withdrawn when Crew's servers cannot reach the child."""
+    if not _crew_servers_withheld_from_child(backend):
+        return card
+    card["capabilities"] = [
+        {**line, "available": False} if line.get("id") in _CREW_SERVER_LINES else line
+        for line in card.get("capabilities", [])
+    ]
+    return card
+
+
 def _row(state: Any, selectable: set) -> Dict[str, Any]:
     """One backend's wire row, from its install state and the selectable set.
 
@@ -195,6 +264,9 @@ def _row(state: Any, selectable: set) -> Dict[str, Any]:
         # into ``agent.acp_backend`` (Kiro CLI is ``"kiro"``, never ``""``).
         "id": backend_to_stored(state.backend),
         "policy_id": state.policy_id,
+        # A harnesses.json backend's own display name ("Claude Seat 1"); empty for
+        # a builtin, whose name the panel translates from its id.
+        "label": _operator_label(state.backend),
         "selectable": state.backend in selectable,
         # Apart from ``selectable``: a policy that denies every harness keeps the
         # floor listed (so every reader gets an id) while its spawn refuses. Every
@@ -252,7 +324,7 @@ def _row(state: Any, selectable: set) -> Dict[str, Any]:
         # identifier has no frontend reader and is not sent -- a field can
         # return with its first consumer.
         "auth": {
-            "sign_in_remedy": sign_in_remedy(state.backend),
+            "sign_in_remedy": _sign_in_remedy(state.backend, sign_in_remedy(state.backend)),
             "signs_in_separately": signs_in_separately(state.backend),
             # What a person types to sign in: the command, then what to type inside
             # it. Commands, so there is nothing to translate; empty for none.
@@ -263,7 +335,7 @@ def _row(state: Any, selectable: set) -> Dict[str, Any]:
         # ``sign_in_remedy`` above, and the reason it is translated for every
         # harness: a capability label is reused by every harness, so a new
         # harness costs no locale edit while a new LINE costs thirteen.
-        **card_payload(state.backend),
+        **_with_crew_server_reach(state.backend, card_payload(state.backend)),
     }
 
 

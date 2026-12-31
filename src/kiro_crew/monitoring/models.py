@@ -33,6 +33,10 @@ DEFAULT_MONITOR_RUNTIME_SECS = 14_400
 DEFAULT_MONITOR_AGENT_TURNS = 0
 DEFAULT_MONITOR_TOKENS = 250_000
 DEFAULT_MONITOR_PROVIDER_ERRORS = 3
+#: How long an unbroken run of retryable provider failures must last before
+#: ``max_provider_errors`` may retire a watch. Long enough to ride out a lost
+#: network link, a provider incident or an hourly rate-limit window.
+MONITOR_PROVIDER_OUTAGE_FLOOR_SECS = 6 * 3600
 DEFAULT_MONITOR_CADENCE_SECS = 300
 MAX_MONITOR_CHECK_IDENTITIES_PER_BUCKET = 100
 MAX_MONITOR_CHECK_IDENTITY_CHARS = 200
@@ -262,6 +266,10 @@ class ProviderErrorKind(str, Enum):
     AUTHORIZATION = "authorization"
     NOT_FOUND = "not_found"
     SETUP = "setup"
+
+
+#: Failures that say the host could not answer now, not that it refused the subject.
+RETRYABLE_PROVIDER_ERRORS = frozenset({ProviderErrorKind.TRANSIENT, ProviderErrorKind.RATE_LIMITED})
 
 
 class MonitorOutcome(str, Enum):
@@ -881,6 +889,9 @@ class MonitorState:
     input_tokens: int = 0
     output_tokens: int = 0
     consecutive_provider_errors: int = 0
+    #: When the current failure streak's first counted failure landed; zero means no
+    #: streak. A record saved mid-streak without it starts the clock on its next failure.
+    provider_error_started_at: float = 0.0
     probe_count: int = 0
     provider_error_count: int = 0
     last_probe_at: float = 0.0
@@ -1082,6 +1093,7 @@ class MonitorState:
             "next_probe_at",
             "stopped_at",
             "stall_started_at",
+            "provider_error_started_at",
         ):
             value = getattr(self, name)
             if not is_finite_non_negative_number(value):

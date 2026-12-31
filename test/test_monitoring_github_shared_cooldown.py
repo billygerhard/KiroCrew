@@ -24,6 +24,8 @@ import pytest
 from kiro_crew.monitoring import github_pull_request as pr_mod
 from kiro_crew.monitoring import github_workflow_run as wf_mod
 from kiro_crew.monitoring.models import (
+    MONITOR_PROVIDER_OUTAGE_FLOOR_SECS,
+    MonitorBudgets,
     MonitorDecision,
     MonitorObservationStatus,
     MonitorOutcome,
@@ -288,7 +290,11 @@ async def test_a_refused_provider_still_retires_the_watch_on_schedule(monkeypatc
     )
     state = _watch()
     budget = state.budgets.max_provider_errors
-    decisions = [await _tick(state, provider, now=1_001.0 + tick) for tick in range(budget)]
+    state.budgets = MonitorBudgets(max_runtime_secs=100_000)
+    decisions = [
+        await _tick(state, provider, now=1_001.0 + tick * MONITOR_PROVIDER_OUTAGE_FLOOR_SECS / 2)
+        for tick in range(budget)
+    ]
 
     assert decisions[-1] is MonitorDecision.STOP_BLOCKED
     assert state.outcome is MonitorOutcome.BLOCKED

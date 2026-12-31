@@ -1009,6 +1009,7 @@ async def _update_monitor_admitted(
                 staged_state.completion_evidence_deadline = 0.0
                 staged_state.last_completion_fingerprint = ""
                 staged_state.consecutive_provider_errors = 0
+                staged_state.provider_error_started_at = 0.0
                 staged_state.last_provider_error = None
                 staged_state.coalesce_windows = {}
                 staged_state.coalesce_alerted = {}

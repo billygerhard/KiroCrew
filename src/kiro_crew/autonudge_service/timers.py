@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, Any, Concatenate, Iterator, ParamSpec, TypeVar
 
 from kiro_crew import probes, shutdown_event
 from kiro_crew.autonudge_service import schedule_bridge
+from kiro_crew.autonudge_service.limit_resume import resume_soon, stood_down_on_spent_limit
 from kiro_crew.autonudge_service.maintenance import _DurabilityDrain
 from kiro_crew.autonudge_service.model import (
     _CONSECUTIVE_FAILURE_STANDDOWN_AFTER,
@@ -840,7 +841,9 @@ async def notify_cycle_failed(
         # is published before the cancel goes on.
         prior = loop.consecutive_failed_cycles
         charged = max(prior + 1, _CONSECUTIVE_FAILURE_STANDDOWN_AFTER) if spent_limit else prior + 1
-        staged = dataclasses.replace(loop, consecutive_failed_cycles=charged)
+        staged = dataclasses.replace(
+            loop, consecutive_failed_cycles=charged, failed_on_spent_limit=spent_limit
+        )
         payload = {
             "version": _STORE_VERSION,
             "loops": self._serialized_loops(replace={loop.id: staged}),
@@ -853,9 +856,9 @@ async def notify_cycle_failed(
             # cancellation-safe writer the service already uses under the lock.
             await self._write_monitor_snapshot_locked(payload)
         except asyncio.CancelledError:
-            _publish_failed_cycle_charge(loop, prior, charged)
+            _publish_failed_cycle_charge(loop, prior, charged, spent_limit)
             raise
-        _publish_failed_cycle_charge(loop, prior, charged)
+        _publish_failed_cycle_charge(loop, prior, charged, spent_limit)
         if spent_limit:
             logger.warning(
                 "AutoNudge: loop %s's cycle met a spent usage limit; every cycle "
@@ -873,7 +876,9 @@ async def notify_cycle_failed(
         )
 
 
-def _publish_failed_cycle_charge(loop: NudgeLoop, prior: int, charged: int) -> None:
+def _publish_failed_cycle_charge(
+    loop: NudgeLoop, prior: int, charged: int, spent_limit: bool
+) -> None:
     """Set a durably written failed-cycle charge on the live loop.
 
     Only while the live count is still the one the charge was staged from. The
@@ -883,6 +888,7 @@ def _publish_failed_cycle_charge(loop: NudgeLoop, prior: int, charged: int) -> N
     """
     if loop.consecutive_failed_cycles == prior:
         loop.consecutive_failed_cycles = charged
+        loop.failed_on_spent_limit = spent_limit
 
 
 def notify_cycle_landed(self: AutoNudgeService, slot_key: str) -> None:
@@ -898,6 +904,10 @@ def notify_cycle_landed(self: AutoNudgeService, slot_key: str) -> None:
     detached via ``_persist_soon``: a lost clear only leaves a stale streak, which can
     slow a loop but never fire one early. The dangerous direction is the increment,
     which ``notify_cycle_failed`` awaits under the lock with rollback.
+
+    On a loop a spent usage limit already stopped, the landed turn is the proof that the
+    limit is over, so the loop is resumed (``limit_resume``) and that revival clears the
+    streaks.
     """
     bridge = schedule_bridge.by_slot(self, slot_key)
     if bridge is not None:
@@ -908,10 +918,14 @@ def notify_cycle_landed(self: AutoNudgeService, slot_key: str) -> None:
     if loop is not None:
         # A landed turn read the board, so the work-ledger wake it answers owes no retry.
         self._ledger_wake_streak.pop(loop.id, None)
+        if stood_down_on_spent_limit(loop):
+            resume_soon(self, loop)
+            return
     if not loop or not (loop.consecutive_start_failures or loop.consecutive_failed_cycles):
         return
     loop.consecutive_start_failures = 0
     loop.consecutive_failed_cycles = 0
+    loop.failed_on_spent_limit = False
     # Drop the paid-deferral marker with the streak it belonged to: a streak
     # that climbs back to the same value must pay its own deferral again.
     self._start_failure_deferred.pop(loop.id, None)
