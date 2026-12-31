@@ -242,8 +242,8 @@ def _registered_line(frame: dict[str, Any]) -> bytes:
             pool_key.stable_hash()[:12],
             json.dumps(pool_key.human_readable()),
             json.dumps(gw.code_fingerprint()),
-            key_for(_NONCE),
             json.dumps(list(code_fingerprints()), separators=(",", ":")),
+            key_for(_NONCE),
         )
     ).encode("utf-8")
 
