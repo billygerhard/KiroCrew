@@ -362,7 +362,7 @@ async def _slot_manual_compact_unsupported_backend(state: DashboardState, slot: 
 
     key = effective_session_key(slot)
     try:
-        return await _manual_compact_unsupported_backend(state, key)
+        return await _manual_compact_unsupported_backend(state, key, slot)
     except Exception:
         logger.debug(
             "autocompact: could not resolve slot %s's /compact backend", key, exc_info=True

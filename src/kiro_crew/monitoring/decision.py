@@ -319,6 +319,14 @@ def _decide_effect(
     if observation.status is MonitorObservationStatus.SUCCESS:
         if observation.head_changed:
             return MonitorDecision.WAKE_ACTIONABLE
+        # Readiness is the event a pull request watch was armed for, and nothing
+        # else announces it: a subject that needs no review never passes through
+        # the PENDING checks-settled wake. Wake once, then stop on the next tick.
+        if (
+            observation.reason_code == _REVIEW_READY_REASON_CODE
+            and state.last_wake_reason_code != _REVIEW_READY_REASON_CODE
+        ):
+            return MonitorDecision.WAKE_ACTIONABLE
         return MonitorDecision.STOP_SUCCESS
     if observation.fingerprint == state.last_fingerprint:
         return MonitorDecision.NO_CHANGE

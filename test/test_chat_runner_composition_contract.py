@@ -484,6 +484,7 @@ def test_run_chat_keeps_its_entry_signature() -> None:
         "_replays_completion",
         "_recovery_sender",
         "_steer_possibly_delivered",
+        "_continue_note",
         "_responsive_human",
         "_responsive_protected",
         "_directive_user_origin",

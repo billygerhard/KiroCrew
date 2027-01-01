@@ -304,6 +304,7 @@ LOCAL_ONLY_CORE_TOOLS: frozenset[str] = frozenset(
         "aws_access",  # hands out this machine's AWS setup to a session running here
         "screen_draw",  # draws on this machine's screen
         "screen_clear",  # and takes that away
+        "publish_branch",  # publishes a branch of a repo on this machine
     }
 )
 #: Whole servers that act on the gateway machine: computer use drives its desktop,

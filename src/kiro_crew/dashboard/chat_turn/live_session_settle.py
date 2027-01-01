@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     )
     from kiro_crew.dashboard.chat_turn.context_cap import _cap_conductor_context
     from kiro_crew.dashboard.chat_turn.model_fallback import (
+        _arm_reset_off_backend_pick,
         _inherited_default_model,
         _live_session_off_slot_agent,
         _live_session_off_slot_backend,
@@ -155,6 +156,9 @@ async def _settle_live_session(
         state, slot, default_model=default_model, agent_model=agent_model, kiro_agent=kiro_agent
     ):
         arm_model_switch_reset(state, slot)
+    # A chat whose backend pick was cleared can still hold a session started on it.
+    if cfg is not None:
+        _arm_reset_off_backend_pick(state, slot, cfg)
     # A model pick the picker took while a turn ran on this session, not yet
     # landed: normally the end of that turn lands it (``_end_turn_tail``), and
     # this is the backstop for a turn that ended without its tail or ran on a

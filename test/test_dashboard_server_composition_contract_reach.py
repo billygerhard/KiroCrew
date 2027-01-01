@@ -794,72 +794,67 @@ _API_HOOKS = {
 #: a record that boot adopts already has its frozen strict paths in the chain.
 _DASHBOARD_BOOT = tuple("""
     consume_managed_service_launch_environment set_pending_staged_hook
-    set_pending_consumed_hook set_skill_drafting_hook _register_lesson_change_hook set_lessons_changed_hook
-    set_global_hook_store register_skill_read_observer
+    set_pending_consumed_hook set_skill_drafting_hook _register_lesson_change_hook
+    set_lessons_changed_hook set_global_hook_store register_skill_read_observer
     wire_session_subagent_probe _wire_tunnel_shutdown install_acquire_identity_check
-    _wire_status_delta_sink register_status_delta_sink
-    _apply_builtin_adoptions
+    _wire_status_delta_sink register_status_delta_sink _apply_builtin_adoptions
     _register_mcp_routes _deferred _deferred _deferred setup_spawn_resume_routes _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred_work_ledger _deferred_work_ledger _deferred_work_ledger _deferred_work_ledger
-    _deferred_work_ledger _deferred_work_ledger _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred _deferred
     _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred_work_ledger _deferred_work_ledger _deferred_work_ledger _deferred_work_ledger
+    _deferred_work_ledger _deferred_work_ledger _deferred _deferred _deferred _deferred
     _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
     _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
     _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
     _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred
-    _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred_instances _deferred_instances _deferred_instances _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred _deferred register_all _deferred _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred subprocess_executor subprocess_executor
-    _register_deploy_routes
-    setup_knowledge_routes setup_weixin_routes setup_feedback_routes
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred_instances _deferred_instances _deferred_instances _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred register_all _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred subprocess_executor subprocess_executor
+    _register_deploy_routes setup_knowledge_routes setup_weixin_routes setup_feedback_routes
     setup_secrets_routes setup_whatsapp_routes setup_link_meta_routes bind_address_for
-    _reserve_dashboard_port subprocess_executor init_hooks_system register_pre_exec_stop safe_context_call
-    current_context _register_dist_static_routes _dist_file_handler _dist_file_handler
-    _dist_file_handler _dist_file_handler _dist_file_handler discover_app_window_entries
-    _install_asset_cache_control_finalizer
+    _reserve_dashboard_port subprocess_executor init_hooks_system register_pre_exec_stop
+    safe_context_call current_context _register_dist_static_routes _dist_file_handler
+    _dist_file_handler _dist_file_handler _dist_file_handler _dist_file_handler
+    discover_app_window_entries _install_asset_cache_control_finalizer
     tailnet_effective_allowed_logins tailnet_identity_unknown degraded_config_files
     install_relay_ingress build_allowed_origins build_allowed_origins
-    _make_host_validation_middleware _make_csrf_middleware
-    _make_deny_audit_middleware resolve_dashboard_host build_host_canonical_redirect
-    warm_auth_singletons warm_sel_singleton _strict_internal_api_paths
-    make_route_latency_middleware relay_ingress_middleware _relay_origin_middleware
-    _mixed_internal_api_paths safe_context_call current_context token_auth_middleware
-    _insert_lts_gate _register_prevent_sleep_shutdown _register_listener_guard_shutdown
-    _register_stt_hooks _register_own_host_warm _register_config_watch
-    _register_instances_hooks _register_browser_harness_lifecycle _register_connections_warm_lifecycle
+    _make_host_validation_middleware _make_csrf_middleware _make_deny_audit_middleware
+    resolve_dashboard_host build_host_canonical_redirect warm_auth_singletons
+    warm_sel_singleton _strict_internal_api_paths make_route_latency_middleware
+    relay_ingress_middleware _relay_origin_middleware _mixed_internal_api_paths
+    safe_context_call current_context token_auth_middleware _insert_lts_gate
+    _register_prevent_sleep_shutdown _register_listener_guard_shutdown _register_stt_hooks
+    _register_own_host_warm _register_config_watch _register_instances_hooks
+    _register_browser_harness_lifecycle _register_connections_warm_lifecycle
     _register_workflow_lifecycle _register_crewmate_prune_gate _register_change_card_hook
     _register_unix_socket_cleanup register_agent_site_cleanup build_hardened_runner
     init_hook_reconciler async_safe_context_call current_context register_pre_exec_stop
-    register_pre_exec_stop register_pre_exec_stop
-    _arm_listener_guard _arm_entry_listener_guards _listener_closed_before_arming
-    _kick_crewmate_prune _kick_pinned_order_load
-    _start_unix_site
-    _start_secondary_loopback_site subprocess_executor _note_listener_sidecar
-    _reconcile_listener_publication _kick_workflow_initialization
-    _kick_config_watch
-    _arm_prevent_sleep_poll register_pre_exec_stop register_pre_exec_stop
-    safety_override safety_override safety_override
-    await_crewmate_prune_settled current_context sel setup_tunnel current_context
-    _kick_default_app_installs
-    _start_after_tabs _spawn_watchdog_reasons
-    _kick_session_search_index
-    _kick_knowledge_orphan_reclaim _kick_owner_only_sweep _kick_driver_removal
-    _dispatch_healthy_boot_marker
+    register_pre_exec_stop register_pre_exec_stop _arm_listener_guard
+    _arm_entry_listener_guards _listener_closed_before_arming _kick_crewmate_prune
+    _kick_pinned_order_load _start_unix_site _start_secondary_loopback_site
+    subprocess_executor _note_listener_sidecar _reconcile_listener_publication
+    _kick_workflow_initialization _kick_config_watch _arm_prevent_sleep_poll
+    register_pre_exec_stop register_pre_exec_stop safety_override safety_override
+    safety_override await_crewmate_prune_settled current_context sel setup_tunnel
+    current_context _kick_default_app_installs _start_after_tabs _spawn_watchdog_reasons
+    _kick_session_search_index _kick_knowledge_orphan_reclaim _kick_owner_only_sweep
+    _kick_driver_removal _dispatch_healthy_boot_marker
     """.split())
 _DASHBOARD_TEARDOWN = tuple("""
     unregister_status_delta_sink
@@ -891,48 +886,49 @@ _DASHBOARD_ELSEWHERE = tuple("""
     """.split())
 _API_BOOT = tuple("""
     set_global_hook_store register_skill_read_observer wire_session_subagent_probe
-    install_acquire_identity_check
-    tailnet_effective_allowed_logins
-    tailnet_identity_unknown degraded_config_files build_allowed_origins
-    _make_host_validation_middleware _make_csrf_middleware _make_deny_audit_middleware
-    warm_auth_singletons warm_sel_singleton _strict_internal_api_paths
-    make_route_latency_middleware relay_ingress_middleware
-    _mixed_internal_api_paths safe_context_call current_context token_auth_middleware
-    _insert_lts_gate _register_mcp_routes _deferred _deferred _deferred setup_spawn_resume_routes
-    _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred_work_ledger _deferred_work_ledger _deferred_work_ledger _deferred_work_ledger
-    _deferred_work_ledger _deferred_work_ledger _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred
+    install_acquire_identity_check tailnet_effective_allowed_logins tailnet_identity_unknown
+    degraded_config_files build_allowed_origins _make_host_validation_middleware
+    _make_csrf_middleware _make_deny_audit_middleware warm_auth_singletons
+    warm_sel_singleton _strict_internal_api_paths make_route_latency_middleware
+    relay_ingress_middleware _mixed_internal_api_paths safe_context_call current_context
+    token_auth_middleware _insert_lts_gate _register_mcp_routes _deferred _deferred
+    _deferred setup_spawn_resume_routes _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred_work_ledger _deferred_work_ledger
+    _deferred_work_ledger _deferred_work_ledger _deferred_work_ledger _deferred_work_ledger
     _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
     _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
     _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
     _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred
-    _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred_instances _deferred_instances _deferred_instances _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred _deferred
-    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _register_deploy_routes _register_stt_hooks _register_own_host_warm
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred_instances
+    _deferred_instances _deferred_instances _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _deferred _deferred _deferred _deferred _deferred _deferred _deferred _deferred
+    _register_deploy_routes _register_stt_hooks _register_own_host_warm
     _register_config_watch _register_prevent_sleep_shutdown
-    _register_listener_guard_shutdown
-    _register_browser_harness_lifecycle _register_connections_warm_lifecycle _register_workflow_lifecycle
+    _register_listener_guard_shutdown _register_browser_harness_lifecycle
+    _register_connections_warm_lifecycle _register_workflow_lifecycle
     _register_unix_socket_cleanup register_agent_site_cleanup build_hardened_runner
     register_pre_exec_stop register_pre_exec_stop bind_address_for _reserve_dashboard_port
     _arm_listener_guard _kick_pinned_order_load _export_bound_port _resolved_bound_port
-    _resolved_bound_port _start_unix_site _resolved_bound_host _start_secondary_loopback_site
-    subprocess_executor _resolved_bound_host _resolved_bound_host _note_listener_sidecar
-    _resolved_bound_host _reconcile_listener_publication _kick_workflow_initialization
+    _resolved_bound_port _start_unix_site _resolved_bound_host
+    _start_secondary_loopback_site subprocess_executor _resolved_bound_host
+    _resolved_bound_host _note_listener_sidecar _resolved_bound_host
+    _reconcile_listener_publication _kick_workflow_initialization
     _kick_connections_warm_scavenge _kick_session_search_index _kick_config_watch
     _kick_local_decision_model _kick_owner_only_sweep _kick_display_verdicts
     _kick_driver_removal _kick_kiro_cli_carry_over _arm_prevent_sleep_poll

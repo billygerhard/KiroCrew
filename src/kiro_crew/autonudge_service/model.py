@@ -557,6 +557,12 @@ class NudgeLoop:
     # ``CONSECUTIVE_FAILURE_REASON``. Separate from ``consecutive_start_failures``
     # because the remedies differ. Persisted, and cleared on every revival.
     consecutive_failed_cycles: int = 0
+    # Whether the newest charge in that streak was a spent usage limit. It outlives the
+    # stand-down it causes, so ``limit_resume`` can tell that stop from the same reason
+    # reached by other faults and resume it when a turn next lands. Written with the
+    # charge; cleared by a landed turn on a live loop, by a revival, and by a pause of the
+    # stopped loop. It says nothing beside any other stop reason.
+    failed_on_spent_limit: bool = False
     # Absolute wall-clock deadline for the next fire (0 = unset: the next arm
     # starts a fresh full countdown). User turns cancel the timer TASK but never touch
     # this, so the schedule survives an active conversation. Cleared on every delivered

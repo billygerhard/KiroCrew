@@ -78,6 +78,7 @@ from kiro_crew.validation_parts.core_turn_schemas import (
     CHAT_RENAME_SCHEMA,
     CHAT_TAG_SCHEMA,
     DELETE_MESSAGE_SCHEMA,
+    GIT_PUSH_SCHEMA,
     NOTHING_TO_DO_SCHEMA,
     PROPOSE_HOOK_SCHEMA,
     REQUEST_SERVER_SCHEMA,
@@ -137,6 +138,7 @@ from kiro_crew.validation_parts.messaging_session_schemas import (
     SESSION_REVIVE_SCHEMA,
     SESSION_RUN_QUEUED_SCHEMA,
     SESSION_SEND_SCHEMA,
+    SESSION_SET_BACKEND_SCHEMA,
     SESSION_SET_COLOR_SCHEMA,
     SESSION_SET_MODEL_SCHEMA,
     SESSION_SET_NOTE_SCHEMA,
@@ -239,6 +241,7 @@ MCP_CORE_SCHEMAS: dict[str, ToolSchema] = {
     # string). A tool absent from this registry has its args passed through raw,
     # and its internal ValidationError propagates out of the stdio loop, killing
     # the whole kirocrew-core server for the session.
+    "publish_branch": GIT_PUSH_SCHEMA,
     "workflow_author": WORKFLOW_AUTHOR_SCHEMA,
     "workflow_run": WORKFLOW_RUN_SCHEMA,
     "workflow_status": WORKFLOW_RUN_ID_SCHEMA,
@@ -266,6 +269,7 @@ MCP_DASHBOARD_SCHEMAS: dict[str, ToolSchema] = {
     "session_retry": SESSION_RETRY_SCHEMA,
     "session_continue": SESSION_CONTINUE_SCHEMA,
     "session_set_model": SESSION_SET_MODEL_SCHEMA,
+    "session_set_backend": SESSION_SET_BACKEND_SCHEMA,
     "session_reload": SESSION_RELOAD_SCHEMA,
     "session_set_color": SESSION_SET_COLOR_SCHEMA,
     "session_set_note": SESSION_SET_NOTE_SCHEMA,

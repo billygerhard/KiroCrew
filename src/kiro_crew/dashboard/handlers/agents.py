@@ -354,6 +354,7 @@ from kiro_crew.dashboard.handlers.models_kas_bundle import (
     api_models_kas_crew_relay,
     api_models_kas_workload,
 )
+from kiro_crew.dashboard.handlers.operator_models import static_descriptor_models
 from kiro_crew.dashboard.handlers.source_providers import owner_view_for_request  # noqa: F401
 from kiro_crew.dashboard.kas_local_commands import local_harness_menu
 from kiro_crew.dashboard.kiro_readiness import (
@@ -635,15 +636,15 @@ def _advertised_cc_models(request: web.Request, namespace: str) -> list[dict]:
     otherwise answer the codex picker with claude ids --
     every one of which codex refuses.
 
-    Newest matching session first, like :func:`_entitled_kiro_models`: forward
-    order is creation order, so the most recently started session carries the most
-    recent snapshot of what the account is served.
+    The FULLEST live snapshot wins, not the newest: a session/new racing the adapter's
+    entitlement lookup answers a short list. ``set_model`` still refuses a bad pick.
     """
     try:
         state: DashboardState = request.app["state"]
         providers = state.sessions.active_providers()
     except (KeyError, AttributeError):
         providers = []
+    best: list[dict] = []
     for provider in reversed(providers):
         # Read each field straight off ``capabilities_of(provider)``: binding it to a
         # local would be a second spelling of the question, which the one-spelling
@@ -660,9 +661,8 @@ def _advertised_cc_models(request: web.Request, namespace: str) -> list[dict]:
         except Exception:  # A provider whose list fails gives no evidence; ask the next one.
             continue
         rows = model_registry.live_advertised_model_rows(advertised) if advertised else []
-        if rows:
-            return rows
-    return [
+        best = max(best, rows, key=len)
+    return best or [
         {
             "model_name": r["model_name"],
             "display_name": r.get("display_name", "") or r["model_name"],
@@ -1414,6 +1414,8 @@ async def api_models(request: web.Request) -> web.Response:
     if backend == ACP_BACKEND_CLAUDE:
         rows = _cc_models(request, configured_default=_scoped_default(cfg, backend))
         return web.json_response(mark_judge_pin_refusals(rows))
+    if (static_rows := static_descriptor_models(backend)) is not None:
+        return web.json_response(mark_judge_pin_refusals(static_rows))
     if capabilities_for(backend).resolves_model_from_advertised_list or (
         backend in ACP_BACKENDS_MODEL_AT_LAUNCH
     ):

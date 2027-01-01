@@ -231,6 +231,8 @@ async def test_non_actionable_decisions_persist_schedule_without_dispatch(
         result=_result(status),
         dispatch=lambda _loop, envelope: dispatched.append(envelope),
     )
+    if status is MonitorObservationStatus.SUCCESS:
+        loop.monitor.last_wake_reason_code = "review_ready"  # its one readiness wake is spent
 
     await controller.tick(loop, now=120.0)
 

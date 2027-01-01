@@ -829,7 +829,7 @@ class TestTheStallStreak:
         records, would be a cap wearing a new field: the reader could not tell
         which of the three happened, and the three have different remedies.
         """
-        converged = _state(last_fingerprint="red-1")
+        converged = _state(last_fingerprint="red-1", last_wake_reason_code="review_ready")
         assert (
             decide_monitor(
                 converged,
@@ -1173,10 +1173,15 @@ class TestWakeOnTerminal:
         ).decision
         assert merged_after is MonitorDecision.WAKE_ACTIONABLE
 
-    def test_default_off_review_ready_still_stops(self) -> None:
-        """Control: without the opt-in, review_ready stops exactly as before."""
-        decision = decide_monitor(_state(), self._review_ready(), now=1_100.0).decision
-        assert decision is MonitorDecision.STOP_SUCCESS
+    @pytest.mark.parametrize("before", ["", "checks_failed"])
+    def test_default_off_review_ready_wakes_once_then_stops(self, before: str) -> None:
+        """Readiness is what the watch was armed for: it is announced, then the watch ends."""
+        state = _state(last_wake_reason_code=before)
+        first = decide_monitor(state, self._review_ready(), now=1_100.0).decision
+        assert first is MonitorDecision.WAKE_ACTIONABLE
+        state.last_wake_reason_code = "review_ready"
+        after = decide_monitor(state, self._review_ready(), now=1_400.0).decision
+        assert after is MonitorDecision.STOP_SUCCESS
 
     def test_opt_in_does_not_hold_a_non_pr_terminal_success(self) -> None:
         """The hold is keyed on review_ready, not on SUCCESS.

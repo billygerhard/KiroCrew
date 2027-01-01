@@ -268,8 +268,11 @@ FORBIDDEN_BEFORE_THE_LIST = (
 #: config owner, ``kiro_crew.config.sections_dashboard_favorites``, which the sections
 #: facade imports with the rest of its owners; every module it imports was loaded
 #: already, so that one file is the whole rise.
+#: Raised by 1 for ``mcp-core`` (534 to 535): the git publish tool's declaration lives in
+#: its own ``kiro_crew.mcp_tools.catalog.git_publish``, which the core listing loads from
+#: ``mcp_tools.DOMAIN_MODULES`` like every other domain.
 PACKAGE_MODULE_CEILING = {
-    "mcp-core": 536,
+    "mcp-core": 537,
     "mcp-cron": 390,
     "mcp-guide": 384,
     "mcp-mate": 388,

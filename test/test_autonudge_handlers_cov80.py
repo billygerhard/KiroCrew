@@ -1223,6 +1223,9 @@ async def test_structured_legacy_row_carries_exactly_the_entitled_keys(
         # about the subject. A structured monitor never writes it, so the row
         # carries 0 truthfully.
         "consecutive_failed_cycles",
+        # What the newest of those charges was, a spent usage limit or not. A
+        # structured monitor never writes it, so the row carries False truthfully.
+        "failed_on_spent_limit",
         "next_due_ts",
         "self_armed",
         # Same class as ``self_armed``: who armed the loop, not what it watches.

@@ -74,6 +74,9 @@ with no row here.
      - disposition
    * - ``ACP_BACKENDS_KNOWN``
      - pre-session registry query (membership gate on the ``acp_backend`` kwarg)
+   * - ``ACP_BACKENDS_BUILTIN``
+     - pre-session registry query (the ids this build ships a harness for, before
+       any ``harnesses.json`` registration)
    * - ``ACP_BACKENDS_INDEPENDENT_SETUP``
      - pre-session registry query (which first-run harnesses can complete setup
        without Kiro CLI before any session exists)
@@ -487,7 +490,9 @@ seam). Both already existed; neither gained a member here.
 from __future__ import annotations
 
 import logging
-from typing import FrozenSet, Iterable, Set
+from collections.abc import Iterable, Iterator
+from collections.abc import Set as AbstractSet
+from typing import FrozenSet, Set
 
 logger = logging.getLogger(__name__)
 
@@ -613,10 +618,10 @@ DEFAULT_ACP_BACKEND = ACP_BACKEND_KAS
 # (``kiro_cli_removed_notice``).
 KIRO_SELECTION_BACKEND = ACP_BACKEND_KAS
 
-# Membership gate for the ``acp_backend`` kwarg. An unrecognized value would
-# otherwise fall through every ``_is_<backend>`` check and silently spawn
-# kiro-cli, so provider construction rejects it instead.
-ACP_BACKENDS_KNOWN: FrozenSet[str] = frozenset(
+# The ids this build ships a harness for. ``ACP_BACKENDS_KNOWN`` below is these
+# plus the ids an operator's ``harnesses.json`` registered at boot
+# (:mod:`kiro_crew.agent_sdk.operator_backend_registry`).
+ACP_BACKENDS_BUILTIN: FrozenSet[str] = frozenset(
     {
         ACP_BACKEND_KIRO,
         ACP_BACKEND_CLAUDE,
@@ -632,6 +637,46 @@ ACP_BACKENDS_KNOWN: FrozenSet[str] = frozenset(
         ACP_BACKEND_ANTIGRAVITY,
     }
 )
+
+#: Ids registered at boot from ``harnesses.json``. Empty at rest, so a fresh
+#: process's known set is exactly :data:`ACP_BACKENDS_BUILTIN`. Written only by
+#: :func:`kiro_crew.agent_sdk.operator_backend_registry.register_known_backend`.
+_registered_known: Set[str] = set()
+
+
+class _KnownBackends(AbstractSet):
+    """A live, read-only set VIEW of ``builtin | registered``.
+
+    Bound once to ``ACP_BACKENDS_KNOWN`` and never rebound, so a ``from ... import
+    ACP_BACKENDS_KNOWN`` binding taken at import time still sees a registration
+    made later at boot. Set algebra (``|``, ``-``, ``&``, ``<=``) comes from the
+    ``collections.abc.Set`` mixin and yields plain frozensets. Unhashable on
+    purpose: its contents change across a registration.
+    """
+
+    __slots__ = ()
+
+    def __contains__(self, item: object) -> bool:
+        return item in ACP_BACKENDS_BUILTIN or item in _registered_known
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(ACP_BACKENDS_BUILTIN | _registered_known)
+
+    def __len__(self) -> int:
+        return len(ACP_BACKENDS_BUILTIN | _registered_known)
+
+    @classmethod
+    def _from_iterable(cls, iterable: Iterable[str]) -> FrozenSet[str]:
+        return frozenset(iterable)
+
+    def __repr__(self) -> str:
+        return f"_KnownBackends({sorted(self)!r})"
+
+
+# Membership gate for the ``acp_backend`` kwarg. An unrecognized value would
+# otherwise fall through every ``_is_<backend>`` check and silently spawn
+# kiro-cli, so provider construction rejects it instead.
+ACP_BACKENDS_KNOWN: AbstractSet[str] = _KnownBackends()
 
 # First-run setup can complete without Kiro CLI only for harnesses explicitly
 # known to launch independently. New adapters opt in after their install and
@@ -1198,6 +1243,13 @@ def fallback_backend() -> str:
     return _fallback_backend(selectable_backends())
 
 
+def _registers_on_first_need() -> bool:
+    """Read this home's ``harnesses.json`` if this process has not; True when it added any."""
+    from kiro_crew.operator_backends import ensure_operator_backends_registered
+
+    return bool(ensure_operator_backends_registered())
+
+
 def resolve_selected_backend(value: object) -> str:
     """Coerce a persisted ``agent.acp_backend`` to a backend this build can serve.
 
@@ -1249,6 +1301,12 @@ def resolve_selected_backend(value: object) -> str:
     # config load would bury that notice under copies of a vaguer one.
     if isinstance(value, str) and value in _host_unservable:
         return floor
+    if isinstance(value, str) and _registers_on_first_need():
+        # A harnesses.json backend this process had not read yet (only the gateway
+        # registers at boot); the floor is right only once that file is read.
+        selectable = selectable_backends()
+        if value in selectable:
+            return value
     # Once per disk read of the config files: ``load()`` and run-time callers repeat it.
     # Imported here (circular import): the config sections import this module.
     from kiro_crew.config.sections_agent_fields import _warn_agent_field_once
@@ -1475,10 +1533,12 @@ from kiro_crew.agent_sdk.backends_routing import (  # noqa: E402,F401 - re-expor
     ACP_BACKENDS_SPAWN_CALL_RECEIPTS,
     ACP_BACKENDS_TOOL_SILENCE_TIMER,
     KNOWN_LIMITATIONS,
+    NATIVE_ASK_PROMPT_COMMANDS,
     KnownLimitation,
     Readback,
     Routing,
     _way_out,
+    answers_permission_once,
     codex_external_sandbox_enabled,
     config_option_value,
     gate_probe_command_for,
@@ -1562,4 +1622,22 @@ from kiro_crew.agent_sdk.backends_turns import (  # noqa: E402,F401 - re-exporte
     idle_compaction_delay_secs,
     prompt_cache_lifetime_secs,
     wrap_user_message,
+)
+
+# A harnesses.json backend may declare ``capabilities_from`` a builtin, so every
+# inheritable set answers ``in`` for it as for that builtin. Done here, after the
+# owners loaded and before any other module imports a set from them.
+from kiro_crew.agent_sdk.capability_inheritance import make_inheritable  # noqa: E402
+
+make_inheritable(
+    (
+        __name__,
+        "kiro_crew.agent_sdk.backends_launch",
+        "kiro_crew.agent_sdk.backends_mcp",
+        "kiro_crew.agent_sdk.backends_members",
+        "kiro_crew.agent_sdk.backends_models",
+        "kiro_crew.agent_sdk.backends_routing",
+        "kiro_crew.agent_sdk.backends_sessions",
+        "kiro_crew.agent_sdk.backends_turns",
+    )
 )

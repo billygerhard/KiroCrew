@@ -81,6 +81,7 @@ from kiro_crew.mcp_gateway.claim import (
     send_claim,
     stub_entry_agents,
 )
+from kiro_crew.mcp_gateway.live_manager import wait_for_agent_overlay
 from kiro_crew.mcp_gateway.mate_overlays import MATE_WORKER_AGENT
 from kiro_crew.mcp_gateway.runtime_confinement import confinement_mode
 from kiro_crew.mcp_gateway.session_servers import (
@@ -954,6 +955,8 @@ async def _mirrored_session_mcp(
     if mirror is None:
         return None
     active_agent = agent or self._agent
+    # Just after a gateway start the overlay may not hold this agent's stubs yet.
+    await wait_for_agent_overlay(self._mcp_gateway_overlay, active_agent)
     try:
         stubbed = await asyncio.to_thread(
             injection_server_names,

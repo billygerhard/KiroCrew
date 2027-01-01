@@ -59,20 +59,14 @@ SET_GATE_ALLOWLIST: Dict[Tuple[str, str], int] = {
     ("acp/client_turn_control.py", "ACP_BACKENDS_STEER_CONCURRENT_PROMPT"): 1,
     ("acp/runtime_session_setup.py", "ACP_BACKENDS_SESSION_MCP_ARRAY"): 1,
     ("acp/session_handle_class.py", "ACP_BACKENDS_STEER"): 2,
-    ("acp/session_handle_class.py", "ACP_BACKENDS_STEERING_REQUEST"): 2,
-    ("acp/session_handle_model_selection.py", "ACP_BACKENDS_MODEL_VIA_CONFIG_OPTION"): 1,
-    ("acp/session_handle_steering.py", "ACP_BACKENDS_STEERING_REQUEST"): 2,
     ("acp/session_provider.py", "ACP_BACKENDS_COMPACT"): 2,
     ("acp/session_provider.py", "ACP_BACKENDS_STEER"): 1,
-    ("acp/session_provider.py", "ACP_BACKENDS_STEERING_REQUEST"): 1,
+    ("acp/steering_identity.py", "ACP_BACKENDS_STEERING_REQUEST"): 2,
     ("agent_sdk/capabilities.py", "ACP_BACKENDS_EFFORT_VIA_CONFIG_OPTION"): 1,
+    # Moved, not added: switches_model_via_config_option lived in the set home
+    # (agent_sdk/backends_registered.py) before that registry left the owner namespace.
+    ("agent_sdk/operator_backend_registry.py", "ACP_BACKENDS_MODEL_VIA_CONFIG_OPTION"): 1,
     ("agent_sdk/capabilities.py", "ACP_BACKENDS_KIRO_SLASH_COMMANDS"): 1,
-    ("dashboard/channel_handoff.py", "ACP_BACKENDS_STEERING_REQUEST"): 1,
-    ("dashboard/chat_delivery.py", "ACP_BACKENDS_STEERING_REQUEST"): 1,
-    # A pending resource steer covers a later update only on a client that echoes
-    # consumption when the turn reads it, the same steer_needs_loss_recovery read as
-    # channel_handoff.py and chat_delivery.py above; no handshake field states it.
-    ("dashboard/resource_wakes.py", "ACP_BACKENDS_STEERING_REQUEST"): 1,
     ("dashboard/chat_turn/deny_chokepoints.py", "ACP_BACKENDS_STEER"): 2,
     # A batch guard refusal is taken over only where no refusal steer told the model,
     # the capability deny_chokepoints.py reads above. No handshake field states it:
@@ -85,11 +79,8 @@ SET_GATE_ALLOWLIST: Dict[Tuple[str, str], int] = {
     ("deny_notice.py", "ACP_BACKENDS_STEER"): 1,
     ("providers/acp.py", "ACP_BACKENDS_COMPACT"): 2,
     ("providers/acp.py", "ACP_BACKENDS_STEER"): 1,
-    ("providers/acp.py", "ACP_BACKENDS_STEERING_REQUEST"): 2,
     ("providers/acp_model_effort.py", "ACP_BACKENDS_KIRO_FAMILY"): 2,
     ("providers/acp_turns.py", "ACP_BACKENDS_KIRO_SLASH_COMMANDS"): 1,
-    ("providers/acp_turns.py", "ACP_BACKENDS_STEERING_REQUEST"): 1,
-    ("subagent_manager/continuation.py", "ACP_BACKENDS_STEERING_REQUEST"): 1,
     ("subagent_parts/model_choice.py", "ACP_BACKENDS_EFFORT_VIA_CONFIG_OPTION"): 1,
     # The launch-time channel (Strands): the model and effort are argv, and the
     # harness advertises no model select or effort option, so there is no field

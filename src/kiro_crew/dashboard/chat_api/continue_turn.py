@@ -111,6 +111,40 @@ async def api_chat_slot_continue(request: web.Request) -> web.Response:
     if refusal is not None:
         return refusal
 
+    # Optional ``{"note": "..."}``: the owner's words for this one Continue (a seat
+    # failover saying which backend ran out and what to do first). The model gets
+    # it after the fixed body; the row keeps the fixed body. Owner only: an app
+    # token's Continue stays the fixed message it always was.
+    note = ""
+    if request.can_read_body:
+        from kiro_crew.dashboard.chat_utils import CONTINUE_NOTE_MAX
+
+        body, body_err = await read_bounded_json(request)
+        if body_err is not None:
+            return body_err
+        raw = (body or {}).get("note", "")
+        if not isinstance(raw, str):
+            return web.json_response(
+                {"error": "note must be a string", "code": "invalid_note"}, status=400
+            )
+        if len(raw) > CONTINUE_NOTE_MAX:
+            return web.json_response(
+                {
+                    "error": f"note is over {CONTINUE_NOTE_MAX} characters",
+                    "code": "note_too_long",
+                },
+                status=400,
+            )
+        if raw.strip() and request.get("app", ""):
+            return web.json_response(
+                {
+                    "error": "only the owner may add a note to Continue",
+                    "code": "note_not_allowed",
+                },
+                status=403,
+            )
+        note = raw.strip()
+
     # Conductor mode "Pause all": the person's own Continue on a member the pause
     # stopped hands that one member back. A paused root resumes from the Board.
     # Imported here: this module's functions run on chat_handlers' globals.
@@ -199,6 +233,7 @@ async def api_chat_slot_continue(request: web.Request) -> web.Response:
                 allow_restored_queue=True,
                 past_automatic_queue=past_automatic,
                 below_wakes=True,
+                note=note,
                 # Same-name registration can change while the lock or child probe waits.
                 replaced=lambda: _slot_replaced_while_queued(
                     state, slot, name, request, "chat.slot_continue"
@@ -263,6 +298,7 @@ async def continue_slot_turn(
     replaced: Callable[[], bool] | None = None,
     below_wakes: bool = False,
     person_asked: bool | None = None,
+    note: str = "",
 ) -> str:
     """Queue the Resume/Continue body at the head of *slot* and dispatch it.
 
@@ -308,6 +344,10 @@ async def continue_slot_turn(
     (``cut_turn.cut_turn_end``); every other caller goes on with the newest turn.
     ``person_asked`` says whether a person pressed Resume, for the words of the body
     only; left out, it is ``directive_user_origin``.
+    ``_slot_replaced_while_queued`` for its slot name. ``note`` (the Continue
+    endpoint's owner-only ``{"note": ...}``) rides on the entry as
+    ``CONTINUE_NOTE_META``; the drain hands it to the turn, which adds it to the
+    model input after the body.
     """
     async with slot._lock:
         # Same-name registration can change while the lock or child probe waits.
@@ -549,6 +589,7 @@ async def continue_slot_turn(
             # circular import: session_control imports this package's modules at module level.
             from kiro_crew.dashboard import card_send
             from kiro_crew.dashboard.deny_override import OUTSIDE_TEXT_META_KEY
+            from kiro_crew.dashboard.chat_utils import CONTINUE_NOTE_META
             from kiro_crew.dashboard.session_control import containment_meta
 
             # Admission stamp + provenance: recovery-kind entries are subject
@@ -593,6 +634,8 @@ async def continue_slot_turn(
                 **resume_meta(slot.messages, turn_rows),
                 **_card_meta,
                 OUTSIDE_TEXT_META_KEY: _outside,
+                # Not on a sign-in put-back: that resends the person's own message.
+                **({CONTINUE_NOTE_META: note} if note else {}),
             }
             from kiro_crew import crew_pause as _crew_pause
             from kiro_crew.dashboard import stop_report_hold

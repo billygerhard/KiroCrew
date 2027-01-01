@@ -383,6 +383,13 @@ def detect_provider_switch(session_map: "SessionMap", session_key: str, new_prov
     stored_provider = session_map.get_provider(session_key) or PROVIDER_LABEL_DEFAULT
     if stored_provider == new_provider:
         return False
+    # Two harnesses.json backends that read and write one native session store
+    # (the Claude seats) share a family: moving between them is a resume.
+    from kiro_crew.agent_sdk.operator_backend_registry import session_family_for_label
+
+    stored_family = session_family_for_label(stored_provider)
+    if stored_family and stored_family == session_family_for_label(new_provider):
+        return False
     # Only counts as a switch if there's actually a stored SID to discard
     stored_sid = session_map.get(session_key)
     if not stored_sid:
@@ -628,6 +635,7 @@ class SessionManager:
     ending_key = _claims.ending_key
     send_refusal = _claims.send_refusal
     allocation_requested_model = _claims.allocation_requested_model
+    allocation_backend_override = _claims.allocation_backend_override
     fresh_start_unclaimed = _claims.fresh_start_unclaimed
     rearm_first_turn = _claims.rearm_first_turn
     record_effort_override = _claims.record_effort_override

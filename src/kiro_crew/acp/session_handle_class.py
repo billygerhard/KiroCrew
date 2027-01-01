@@ -59,16 +59,15 @@ from kiro_crew.acp.session_handle_watchdog import (
     _load_watchdog_settings,
 )
 from kiro_crew.acp.skill_reads import SkillReadTracker
+from kiro_crew.acp.steering_identity import steering_request_ready, takes_steering_request
 from kiro_crew.acp.types import (
     ACP_BACKENDS_SENT_IMAGE_RECORD,
     ACP_BACKENDS_STEER,
     ACP_BACKENDS_STEER_RETRACT,
-    ACP_BACKENDS_STEERING_REQUEST,
     OWN_STEERING_REQUEST_METHODS,
     AcpEvent,
     AcpPromptStats,
     JsonRpcMessage,
-    steering_advertised,
 )
 from kiro_crew.mcp_server_policy import StartedServers
 from kiro_crew.recovery.ladder import InfraError
@@ -642,6 +641,9 @@ class AcpSessionHandle:
         # unblock the caller if kiro-cli never acks the cancel.
         self._cancel_ts = 0.0
         self._cancel_grace_secs = _CANCEL_GRACE_SECS
+        # The ``session/close`` sent when a cancel went unacked, or None. The
+        # provider reloads the session before its next turn when this is set.
+        self.closed_after_unacked_cancel: asyncio.Task[None] | None = None
         self._turn_done = asyncio.Event()
         self._turn_done.set()
         # Count of prompts this handle has started. A codex steering answer reads
@@ -1379,9 +1381,9 @@ class AcpSessionHandle:
             # goose takes its own ``_goose/unstable/session/steer``
             # (``_steer_via_goose_request``), advertised or not.
             return True
-        return backend in ACP_BACKENDS_STEERING_REQUEST and steering_advertised(
-            self.initialize_result
-        )
+        # A harnesses.json claude-agent-acp host (a Claude seat) is identified from
+        # its handshake, since no backend-id table can name it.
+        return steering_request_ready(self._runtime)
 
     @property
     def supports_steer_retract(self) -> bool:
@@ -1421,7 +1423,7 @@ class AcpSessionHandle:
         provider-wrapper surfaces (messaging channels, Side Chat, ``spawn_steer``)
         read this and queue instead.
         """
-        return self._runtime.acp_backend in ACP_BACKENDS_STEERING_REQUEST
+        return takes_steering_request(self._runtime)
 
     # ── State tracking ──
 

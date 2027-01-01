@@ -76,7 +76,7 @@ if TYPE_CHECKING:
         get_instance,
         logger,
         sel,
-        select_provider_backend,
+        slot_backend,
         subagents_attached_async,
     )
     from kiro_crew.dashboard.chat_turn.eager_spawn import schedule_eager_spawn
@@ -107,32 +107,41 @@ if TYPE_CHECKING:
     from kiro_crew.dashboard.chat_turn.turn_stats import _context_usage_payload
 
 
-async def _slash_command_backend(state: DashboardState, session_key: str) -> str:
+async def _slash_command_backend(state: DashboardState, session_key: str, slot: Any = None) -> str:
     """The backend a slash command on *session_key* would reach.
 
     A positively live provider answers for itself (peeked, never created);
-    otherwise the factory's member-aware selection does, so a dead row cannot
-    answer for its successor.
+    otherwise the factory's member-aware selection does, with *slot*'s own
+    backend pick, so a dead row cannot answer for its successor. A live
+    provider with a reset already queued (a backend switch) is retiring, so
+    the next turn's backend answers instead, unless attached sub-agents defer
+    that reset and the next turn still runs on the live session.
     """
     provider = state.sessions.get_provider(session_key)
-    if provider is not None and await state.sessions.is_provider_alive(session_key) is True:
+    retiring = (
+        slot is not None
+        and bool(getattr(slot, "_pending_reset_history_key", None))
+        and not await subagents_attached_async(state, slot, session_key, "slash_command_backend")
+    )
+    if (
+        provider is not None
+        and not retiring
+        and await state.sessions.is_provider_alive(session_key) is True
+    ):
         return capabilities_of(provider).backend
-    from kiro_crew.crewmate_harness import CrewmateHarnessUnavailable, crewmate_backend_pin
-    from kiro_crew.members import session_backend_pick
+    from kiro_crew.crewmate_harness import CrewmateHarnessUnavailable
 
     # The load reads and validates config.json: off the loop, for the turn's
     # gate and for the routes that ask the same question.
     cfg = await asyncio.to_thread(KiroCrewConfig.load)
     agent_cfg = cfg.agent
-    pick = session_backend_pick(session_key)
     try:
-        backend = select_provider_backend(
-            session_key,
+        backend = slot_backend(
+            slot,
             getattr(agent_cfg, "member_acp_backend", ""),
             getattr(agent_cfg, "acp_backend", ""),
-            backend_override=pick,
-            crew_backend=crewmate_backend_pin(cfg, session_key) if pick is None else None,
-            required_pick=None,
+            session_key,
+            config=cfg,
         )
     except CrewmateHarnessUnavailable:
         # Only a pre-check: the turn goes on to the session start, which refuses
@@ -142,7 +151,7 @@ async def _slash_command_backend(state: DashboardState, session_key: str) -> str
 
 
 async def _manual_compact_unsupported_backend(
-    state: DashboardState, session_key: str
+    state: DashboardState, session_key: str, slot: Any = None
 ) -> str | None:
     """Backend id when a manual ``/compact`` on *session_key* is refused, else ``None``.
 
@@ -157,7 +166,10 @@ async def _manual_compact_unsupported_backend(
     live_provider_alive = (
         await state.sessions.is_provider_alive(session_key) if live_provider is not None else None
     )
-    if live_provider is not None and live_provider_alive is True:
+    # A live provider a backend switch queued for reset is retiring; the next
+    # turn's backend answers instead.
+    retiring = bool(getattr(slot, "_pending_reset_history_key", None))
+    if live_provider is not None and live_provider_alive is True and not retiring:
         # The same predicate every channel's /compact gate asks.
         return compact_unsupported_backend(live_provider)
     from kiro_crew.config import load_memo
@@ -172,7 +184,7 @@ async def _manual_compact_unsupported_backend(
     # A dead registry row is not the harness dispatch would reach: get_or_create
     # evicts it and starts on the backend a slash command resolves. Kiro, that
     # lookup's answer for a start it cannot resolve, takes ``/compact``.
-    backend = await _slash_command_backend(state, session_key)
+    backend = await _slash_command_backend(state, session_key, slot)
     if backend not in ACP_BACKENDS_COMPACT:
         return backend
     return None
@@ -191,6 +203,7 @@ async def _forwards_harness_command(
     *,
     cc_provider: bool,
     message: str = "",
+    slot: Any = None,
 ) -> bool:
     """Whether *first_word* reaches the harness on *session_key* as a command.
 
@@ -198,7 +211,7 @@ async def _forwards_harness_command(
     """
     return bool(
         await _harness_forward(
-            state, session_key, first_word, cc_provider=cc_provider, message=message
+            state, session_key, first_word, cc_provider=cc_provider, message=message, slot=slot
         )
     )
 
@@ -211,6 +224,7 @@ async def _harness_forward(
     cc_provider: bool,
     message: str = "",
     advertised_prompts: bool = True,
+    slot: Any = None,
 ) -> str:
     """How *first_word* reaches the harness on *session_key* as a command, or ``""``.
 
@@ -230,7 +244,7 @@ async def _harness_forward(
         return ""
     kind = FORWARD_COMMAND
     if not cc_provider:
-        backend = await _slash_command_backend(state, session_key)
+        backend = await _slash_command_backend(state, session_key, slot)
         if not capabilities_for(backend).runs_own_slash_commands:
             if not (
                 advertised_prompts
@@ -721,6 +735,7 @@ async def _turn_slash_gate(turn: _ChatTurn) -> _Flow | None:
         cc_provider=_is_cc_provider,
         message=message,
         advertised_prompts=turn._turn_actor != "app" and not turn._turn_provenance_restored,
+        slot=slot,
     )
     is_slash = bool(_forward)
     turn.is_slash = is_slash
@@ -982,7 +997,7 @@ async def _turn_slash_gate(turn: _ChatTurn) -> _Flow | None:
     # member-aware successor selection. Acquisition still confirms support,
     # because the provider can be replaced between this probe and the claim.
     if first_word in _KIRO_ONLY_BLOCKED_SLASH_COMMANDS:
-        _todos_backend = await _slash_command_backend(state, session_key)
+        _todos_backend = await _slash_command_backend(state, session_key, slot)
         if not capabilities_for(_todos_backend).supports_native_todos:
             _refuse_blocked_slash(turn)
             return _Flow.END
@@ -1004,7 +1019,9 @@ async def _turn_slash_gate(turn: _ChatTurn) -> _Flow | None:
     # never created); otherwise use the factory's member-aware backend
     # selection, so a dead row cannot answer for its successor.
     if first_word == "/compact":
-        _compact_unsupported = await _manual_compact_unsupported_backend(state, session_key)
+        _compact_unsupported = await _manual_compact_unsupported_backend(
+            state, session_key, slot
+        )
         # The isinstance guard means only a positively named unsupported
         # backend id is refused — a mocked provider's truthy attribute never
         # reads as one.
@@ -1065,7 +1082,7 @@ async def _turn_slash_gate(turn: _ChatTurn) -> _Flow | None:
         and first_word not in _KIRO_ONLY_BLOCKED_SLASH_COMMANDS
         and _forward != FORWARD_ADVERTISED_PROMPT
     ):
-        _command_backend = await _slash_command_backend(state, session_key)
+        _command_backend = await _slash_command_backend(state, session_key, slot)
         _runs_from_prompt = ACP_BACKEND_PROMPT_HANDLER_COMMANDS.get(_command_backend)
         if (
             _command_backend == ACP_BACKEND_KAS

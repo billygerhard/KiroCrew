@@ -413,6 +413,7 @@ if TYPE_CHECKING:  # every owner-defined name in _EXPORTS, for type checkers and
         _drain_while_disconnected,
         _is_failable_request,
         _no_room_to_hold,
+        _own_code_fingerprints,
         _reconnect,
         _reconnect_now,
         _reconnect_wait,

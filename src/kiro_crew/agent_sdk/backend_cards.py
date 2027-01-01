@@ -168,7 +168,7 @@ own -- the same shape, and for the same reason, as
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, FrozenSet, Mapping, Optional, Tuple
+from typing import AbstractSet, Dict, FrozenSet, Mapping, Optional, Tuple
 
 from kiro_crew.agent_sdk import backends
 from kiro_crew.agent_sdk.backend_mcp_ability import ability_payload
@@ -417,6 +417,11 @@ OFF_CARD_SETS: Mapping[str, str] = {
         "that template's sessions here. The approval card asks the same question for "
         "the session it is raised in and refuses with its own reason, so a card line "
         "would repeat a refusal the user already meets where it applies"
+    ),
+    "ACP_BACKENDS_BUILTIN": (
+        "which ids this build ships a harness class for, as against ids a "
+        "harnesses.json file registered. An identity floor like ACP_BACKENDS_KNOWN, "
+        "not a capability: both kinds of harness get a complete card"
     ),
     "ACP_BACKENDS_MATE_WORKER_KIT": (
         "whether a Bot's worker may run here with its kit. A worker always runs "
@@ -1230,14 +1235,18 @@ class BackendCard:
     offered_by_build: bool
 
 
-def _membership(name: str) -> FrozenSet[str]:
+def _membership(name: str) -> AbstractSet[str]:
     """The vocabulary module's set called *name*.
 
     Resolved by name, and read through the module on every call, for the two
     reasons the module docstring gives. A name no set answers to raises here
-    rather than quietly reading as "no harness has this".
+    rather than quietly reading as "no harness has this". Returned as the object
+    itself, never a copy: a copy would drop the ``capabilities_from`` answer an
+    :class:`~kiro_crew.agent_sdk.capability_inheritance.InheritingSet` gives, and the
+    card would then disagree with the runtime gate reading the same set.
     """
-    return frozenset(getattr(backends, name))
+    members: AbstractSet[str] = getattr(backends, name)
+    return members
 
 
 def _policy_id(backend: str) -> str:

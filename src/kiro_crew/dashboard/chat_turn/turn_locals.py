@@ -106,6 +106,7 @@ class _ChatTurn:
     # or a turn with a sender line): read by every later prepend.
     _sender_tags: "bool"
     _steer_possibly_delivered: "bool"
+    _continue_note: "str"
     _responsive_human: "bool"
     _responsive_protected: "bool"
     _directive_user_origin: "bool"
@@ -624,6 +625,7 @@ class _ChatTurn:
         _replays_completion: "bool",
         _recovery_sender: "str" = "",
         _steer_possibly_delivered: "bool",
+        _continue_note: "str" = "",
         _responsive_human: "bool",
         _responsive_protected: "bool",
         _directive_user_origin: "bool",
@@ -684,6 +686,7 @@ class _ChatTurn:
         self._sender_stamp = ""
         self._sender_tags = False
         self._steer_possibly_delivered = _steer_possibly_delivered
+        self._continue_note = _continue_note
         self._responsive_human = _responsive_human
         self._responsive_protected = _responsive_protected
         self._directive_user_origin = _directive_user_origin

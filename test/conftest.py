@@ -357,6 +357,8 @@ from conftest_resets_acp import (  # noqa: E402,F401 -- bound for pytest and imp
     _end_skill_projections_a_test_left,
     _forget_acp_plain_caches,
     _forget_shared_mcp_clients,
+    _forget_operator_backends,
+    _fresh_batch_guard_scan_budget,
     _isolate_advertised_models_listener,
     _isolate_kas_approve_for_me,
     _isolate_kas_model_catalog_recording,

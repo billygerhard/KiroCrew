@@ -294,6 +294,7 @@ async def test_the_targets_stop_drops_an_undelivered_extra_end_state(tmp_path):
     service, loop, controller, _provider = await _arm(
         tmp_path, {A: merged, B: _lifecycle("merged")}, _Dispatch()
     )
+    loop.monitor.last_wake_reason_code = "review_ready"  # its one readiness wake is spent
 
     verdict = await controller.tick(loop, now=200.0)
 

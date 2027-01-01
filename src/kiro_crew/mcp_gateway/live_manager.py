@@ -11,7 +11,10 @@ It also holds the boot's hold on background chat starts: the gateway boot takes 
 before the dashboard can start a chat, and the boot's first MCP apply
 (``_auto_share_mcp_servers``) releases it. Until then a resumed or pre-started chat
 waits (:func:`wait_for_boot_apply`), because a chat that starts before the stubs
-land runs its own copy of every routed server until it is reset.
+land runs its own copy of every routed server until it is reset. A start that takes
+neither of those roads (a loop's wake, a message, Resume All) waits for its own
+agent's overlay alone (:func:`wait_for_agent_overlay`), on the hosts where a missing
+stub is a missing server.
 
 Imports only the standard library: a process without a gateway reads None at no cost.
 """
@@ -21,6 +24,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
 
 if TYPE_CHECKING:
@@ -132,3 +136,28 @@ async def wait_for_boot_apply(what: str) -> bool:
             what,
         )
         return False
+
+
+#: How often :func:`wait_for_agent_overlay` looks again.
+OVERLAY_POLL_SECS = 0.2
+
+
+async def wait_for_agent_overlay(overlay_dir: str | Path | None, agent: str | None) -> None:
+    """While the boot's first MCP apply runs, wait until it has written *agent*'s overlay.
+
+    A mirrored host (a Claude seat, codex) cannot launch Crew's own identity-bound
+    servers (``kirocrew-work``, ``kirocrew-dashboard``) from the agent spec: it gets them
+    only as broker stubs, read from the overlay. The rewrite writes the overlays one agent
+    after another, 14 s apart from first to last on 2026-12-28, so a loop's wake that
+    started a conductor in between left it with neither server for the life of its
+    process (kirocrew-apps#592).
+
+    Waits for this one file, not for the whole apply. An agent the rewrite writes no file
+    of that name for waits until the hold is released. Never past the hold's deadline, and
+    not at all once the hold is released or where none was taken.
+    """
+    if not overlay_dir or not agent:
+        return
+    path = Path(overlay_dir) / f"{agent}.json"
+    while boot_apply_pending() and not await asyncio.to_thread(path.is_file):
+        await asyncio.sleep(OVERLAY_POLL_SECS)
