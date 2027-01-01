@@ -73,11 +73,6 @@ _POSITIONS: dict[tuple[str, str, str], str] = {
     ): READER,
     ("channel_host/auto_detect.py", "_cold_session_harness", "select_provider_backend"): READER,
     (
-        "dashboard/chat_turn/slash_commands.py",
-        "_slash_command_backend",
-        "select_provider_backend",
-    ): READER,  # noqa: E501
-    (
         "dashboard/handlers/template_server_request.py",
         "_caller_backend",
         "select_provider_backend",
